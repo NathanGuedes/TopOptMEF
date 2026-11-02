@@ -1,112 +1,139 @@
-﻿using System.Globalization;
+﻿using System;
+using System.Text;
 using System.Windows;
-using OxyPlot;
-using OxyPlot.Axes;
-using OxyPlot.Series;
+using TopOptBridge; // Permite o acesso à DLL ponte C++/CLI
 
-namespace TopOptUI;
-
-public partial class MainWindow
+namespace TopOptUI
 {
-    private const int Limite = 500;
-
-    public MainWindow()
+    public partial class MainWindow : Window
     {
-        InitializeComponent();
-        btGerarMalha_Click(this, null);
-    }
-
-    // Aceita vírgula ou ponto como separador decimal
-    private static bool Num(string? t, out double v) =>
-        double.TryParse((t ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
-
-    private static bool Positivo(double v) => v > 0 && !double.IsInfinity(v);
-
-    private static void Aviso(string msg) =>
-        MessageBox.Show(msg, "Valores inválidos", MessageBoxButton.OK, MessageBoxImage.Warning);
-
-    private void btGerarMalha_Click(object sender, RoutedEventArgs? e)
-    {
-        if (!int.TryParse(TxtNelx.Text, out var nelx) || !int.TryParse(TxtNely.Text, out var nely) ||
-            nelx < 1 || nely < 1 || nelx > Limite || nely > Limite)
+        public MainWindow()
         {
-            Aviso($"Informe inteiros entre 1 e {Limite} para nelx e nely.");
-            return;
+            InitializeComponent();
         }
 
-        if (!Num(TxtLx.Text, out var lx) || !Num(TxtLy.Text, out var ly) || !Positivo(lx) || !Positivo(ly))
+        // 1. Cálculo da Matriz de Rigidez Elementar Ke (8x8)
+        private void btnCalcularKe_Click(object sender, RoutedEventArgs e)
         {
-            Aviso("Informe valores numéricos maiores que zero para o comprimento (Lx) e a largura (Ly).");
-            return;
+            try
+            {
+                double modulo = double.Parse(txtModulo.Text);
+                double v = double.Parse(txtPoisson.Text);
+                int nelx = int.Parse(txtNelx.Text);
+                int nely = int.Parse(txtNely.Text);
+
+                double[] KeFlat = new double[64];
+
+                TopOptBridge.Solver.getKe(modulo, v, nelx, nely, KeFlat);
+
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("MATRIZ DE RIGIDEZ ELEMENTAR Ke (8x8):\n");
+
+                for (int i = 0; i < 8; i++)
+                {
+                    sb.Append("[ ");
+                    for (int j = 0; j < 8; j++)
+                    {
+                        double val = KeFlat[i * 8 + j];
+                        sb.Append($"{val,13:E3} "); // Alinhamento em notação científica
+                    }
+                    sb.AppendLine("]");
+                }
+
+                txtResultadoMatriz.Text = sb.ToString();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Erro ao calcular a matriz Ke:\n" + ex.Message, "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
-        PlotView.Model = CriarModeloMalha(nelx, nely, lx, ly);
-
-        var ci = CultureInfo.CurrentCulture;
-        LblInfo.Text =
-             $"{nelx * nely} elementos\n" +
-             $"{(nelx + 1) * (nely + 1)} nós\n" +
-             $"Elemento: {(lx / nelx).ToString("G4", ci)} × {(ly / nely).ToString("G4", ci)}";
-    }
-
-    private static LineSeries Linha(OxyColor cor, double espessura) => new() { Color = cor, StrokeThickness = espessura };
-
-    // Adiciona um segmento isolado (o ponto indefinido interrompe a linha)
-    private static void Segmento(LineSeries s, double x1, double y1, double x2, double y2)
-    {
-        s.Points.Add(new DataPoint(x1, y1));
-        s.Points.Add(new DataPoint(x2, y2));
-        s.Points.Add(DataPoint.Undefined);
-    }
-
-    private static LinearAxis Eixo(AxisPosition pos, string titulo) =>
-        new()
+        // 2. Teste do cálculo da Jacobiana (J)
+        private void btnCalcularJacobiana_Click(object sender, RoutedEventArgs e)
         {
-            Position = pos,
-            Title = titulo,
-            MinimumPadding = 0.05,
-            MaximumPadding = 0.05
-        };
+            try
+            {
+                int nelx = int.Parse(txtNelx.Text);
+                int nely = int.Parse(txtNely.Text);
 
-    private static PlotModel CriarModeloMalha(int nelx, int nely, double lx, double ly)
-    {
-        double dx = lx / nelx, dy = ly / nely;
+                double[] resultadosJ = new double[5];
 
-        var modelo = new PlotModel
-        {
-            Title = $"Malha ({nelx} × {nely} elementos) — {lx:G4} × {ly:G4}",
-            PlotType = PlotType.Cartesian // mantém a proporção real Lx : Ly
-        };
-        modelo.Axes.Add(Eixo(AxisPosition.Bottom, "x"));
-        modelo.Axes.Add(Eixo(AxisPosition.Left, "y"));
+                TopOptBridge.Solver.getJacobiana(nelx, nely, resultadosJ);
 
-        // Linhas da malha
-        var malha = Linha(OxyColors.LightGray, 1);
-        for (var i = 0; i <= nelx; i++) Segmento(malha, i * dx, 0, i * dx, ly);
-        for (var j = 0; j <= nely; j++) Segmento(malha, 0, j * dy, lx, j * dy);
+                // Cálculo das dimensões locais usando as globais fixas L=10, h=5 do motor
+                double dx = 10.0 / nelx;
+                double dy = 5.0 / nely;
 
-        // Contorno do domínio
-        var contorno = Linha(OxyColors.Black, 2);
-        foreach (var (x, y) in new[] { (0.0, 0.0), (lx, 0), (lx, ly), (0, ly), (0, 0) })
-            contorno.Points.Add(new DataPoint(x, y));
-
-        // Engaste (parede esquerda, x = 0)
-        var engaste = Linha(OxyColors.Firebrick, 5);
-        Segmento(engaste, 0, 0, 0, ly);
-
-        // Hachuras da parede fixa (no máximo 20)
-        var hachuras = Linha(OxyColors.Firebrick, 1.5);
-        var n = Math.Min(nely, 20);
-        for (var k = 0; k <= n; k++)
-        {
-            var y = k * ly / n;
-            Segmento(hachuras, 0, y, -lx * 0.02, y - ly * 0.02);
+                txtResultadoMatriz.Text = $"MATRIZ JACOBIANA VALIDADA (dx = {dx:F3}, dy = {dy:F3}):\n\n" +
+                                         $"[ {resultadosJ[0],10:F5}   {resultadosJ[1],10:F5} ]\n" +
+                                         $"[ {resultadosJ[2],10:F5}   {resultadosJ[3],10:F5} ]\n\n" +
+                                         $"Determinante (det J): {resultadosJ[4]:F6}";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Erro ao calcular Jacobiana:\n" + ex.Message, "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
-        modelo.Series.Add(malha);
-        modelo.Series.Add(contorno);
-        modelo.Series.Add(engaste);
-        modelo.Series.Add(hachuras);
-        return modelo;
+        // 3. Teste da Matriz B (Deformação-Deslocamento)
+        private void btnMostrarMatrizB_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                double modulo = double.Parse(txtModulo.Text);
+                double v = double.Parse(txtPoisson.Text);
+                int nelx = int.Parse(txtNelx.Text);
+                int nely = int.Parse(txtNely.Text);
+
+                double[] resultadoB = new double[2];
+
+                TopOptBridge.Solver.getB(modulo, v, nelx, nely, resultadoB);
+
+                txtResultadoMatriz.Text = $"MATRIZ B (Deformação - Deslocamento):\n\n" +
+                                         $"Amostra dos valores calculados no C++:\n\n" +
+                                         $"B(0, 0) = {resultadoB[0]:F6}\n" +
+                                         $"B(1, 3) = {resultadoB[1]:F6}";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Erro ao carregar a Matriz B:\n" + ex.Message, "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        // 4. Teste da Matriz D (Constitutiva do Material)
+        private void btnMostrarMatrizD_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                double modulo = double.Parse(txtModulo.Text);
+                double v = double.Parse(txtPoisson.Text);
+                int nelx = int.Parse(txtNelx.Text);
+                int nely = int.Parse(txtNely.Text);
+
+                double[] DFlat = new double[9];
+
+                TopOptBridge.Solver.getD(modulo, v, nelx, nely, DFlat);
+
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine($"MATRIZ CONSTITUTIVA D (3x3) - [E = {modulo}, v = {v}]:\n");
+
+                for (int i = 0; i < 3; i++)
+                {
+                    sb.Append("[ ");
+                    for (int j = 0; j < 3; j++)
+                    {
+                        double val = DFlat[i * 3 + j];
+                        sb.Append($"{val,14:E4} ");
+                    }
+                    sb.AppendLine("]");
+                }
+
+                txtResultadoMatriz.Text = sb.ToString();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Erro ao carregar a Matriz D:\n" + ex.Message, "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
     }
 }
