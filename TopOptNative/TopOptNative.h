@@ -7,13 +7,14 @@
 #endif
 
 // Estrutura de dados para sua pesquisa
-struct DadosOtimizacao {
-    double moduloElasticidade;
+struct dados_otimizacao
+{
+    double modulo_elasticidade;
     double carga;
-    int maxIteracoes;
+    int max_iteracoes;
 };
 
 // Exportação limpa para o C#
 extern "C" {
-    TOPOPT_API double ExecutarOtimizacao(DadosOtimizacao dados, double* resultados);
+TOPOPT_API double executar_otimizacao(const dados_otimizacao& dados, double* resultados);
 }

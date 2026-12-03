@@ -6,13 +6,11 @@ using Microsoft.Win32;
 namespace TopOptUI;
 
 /// <summary>
-/// Janela principal da aplicação WPF, responsável por orquestrar de forma independente as abas de
-/// geração de malha por parâmetros e por envio de arquivo, atualizando o gráfico compartilhado no OxyPlot.
+///     Janela principal da aplicação WPF, responsável por orquestrar de forma independente as abas de
+///     geração de malha por parâmetros e por envio de arquivo, atualizando o gráfico compartilhado no OxyPlot.
 /// </summary>
 public partial class MainWindow : Window
 {
-    private enum StatusTipo { Oculto, Carregando, Sucesso, Erro }
-
     private static readonly Brush VerdePrincipal = CriarBrush("#2F9E41");
     private static readonly Brush VerdeSuave = CriarBrush("#EEF7F0");
     private static readonly Brush VermelhoDestaque = CriarBrush("#E02041");
@@ -23,7 +21,7 @@ public partial class MainWindow : Window
     private FileMetadata? _arquivoSelecionado;
 
     /// <summary>
-    /// Inicializa os componentes visuais da janela e renderiza a malha inicial padrão sem disparar banners de execução.
+    ///     Inicializa os componentes visuais da janela e renderiza a malha inicial padrão sem disparar banners de execução.
     /// </summary>
     public MainWindow()
     {
@@ -34,10 +32,8 @@ public partial class MainWindow : Window
     private void InicializarMalhaPadrao()
     {
         var resultado = MeshHelper.ValidarParametros(TxtNelx.Text, TxtNely.Text, TxtLx.Text, TxtLy.Text);
-        if (resultado.Success && resultado.Value is not null)
-        {
+        if (resultado is { Success: true, Value: not null })
             PlotView.Model = MeshHelper.CriarModeloMalha(resultado.Value);
-        }
     }
 
     private async void BtnGerarMalhaParametros_Click(object sender, RoutedEventArgs e)
@@ -45,18 +41,21 @@ public partial class MainWindow : Window
         var validacao = MeshHelper.ValidarParametros(TxtNelx.Text, TxtNely.Text, TxtLx.Text, TxtLy.Text);
         if (!validacao.Success || validacao.Value is null)
         {
-            AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Erro, validacao.Error);
+            AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Erro,
+                validacao.Error);
             return;
         }
 
         BtnGerarMalhaParametros.IsEnabled = false;
         try
         {
-            AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Carregando, "Gerando malha a partir dos parâmetros...");
+            AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros,
+                StatusTipo.Carregando, "Gerando malha a partir dos parâmetros...");
             await Task.Yield();
 
             PlotView.Model = MeshHelper.CriarModeloMalha(validacao.Value);
-            AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Sucesso, "Malha gerada com sucesso a partir dos parâmetros.");
+            AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Sucesso,
+                "Malha gerada com sucesso a partir dos parâmetros.");
         }
         finally
         {
@@ -64,11 +63,15 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BtnSelecionarArquivo_Click(object sender, RoutedEventArgs e) =>
+    private void BtnSelecionarArquivo_Click(object sender, RoutedEventArgs e)
+    {
         SelecionarArquivoViaDialogo(_arquivoSelecionado is not null);
+    }
 
-    private void BtnSubstituirArquivo_Click(object sender, RoutedEventArgs e) =>
-        SelecionarArquivoViaDialogo(substituindo: true);
+    private void BtnSubstituirArquivo_Click(object sender, RoutedEventArgs e)
+    {
+        SelecionarArquivoViaDialogo(true);
+    }
 
     private void BtnRemoverArquivo_Click(object sender, RoutedEventArgs e)
     {
@@ -83,26 +86,30 @@ public partial class MainWindow : Window
     {
         if (_arquivoSelecionado is null)
         {
-            AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Erro, "Selecione ou arraste um arquivo antes de gerar a malha.");
+            AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Erro,
+                "Selecione ou arraste um arquivo antes de gerar a malha.");
             return;
         }
 
         DefinirControlesArquivoHabilitados(false);
         try
         {
-            AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Carregando, "Processando arquivo e gerando malha...");
+            AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Carregando,
+                "Processando arquivo e gerando malha...");
 
             var caminho = _arquivoSelecionado.FullPath;
             var resultado = await Task.Run(() => MeshHelper.LerParametrosArquivo(caminho));
 
             if (!resultado.Success || resultado.Value is null)
             {
-                AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Erro, resultado.Error ?? "Não foi possível gerar a malha a partir do arquivo.");
+                AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Erro,
+                    resultado.Error ?? "Não foi possível gerar a malha a partir do arquivo.");
                 return;
             }
 
             PlotView.Model = MeshHelper.CriarModeloMalha(resultado.Value);
-            AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Sucesso, $"Malha gerada com sucesso a partir de \"{_arquivoSelecionado.Name}\".");
+            AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Sucesso,
+                $"Malha gerada com sucesso a partir de \"{_arquivoSelecionado.Name}\".");
         }
         finally
         {
@@ -118,8 +125,10 @@ public partial class MainWindow : Window
         AtualizarDestaqueDropZone(valido);
     }
 
-    private void DropZoneArquivo_DragLeave(object sender, DragEventArgs e) =>
+    private void DropZoneArquivo_DragLeave(object sender, DragEventArgs e)
+    {
         AtualizarDestaqueDropZone(false);
+    }
 
     private void DropZoneArquivo_Drop(object sender, DragEventArgs e)
     {
@@ -131,13 +140,15 @@ public partial class MainWindow : Window
         var arquivos = e.Data.GetData(DataFormats.FileDrop) as string[];
         if (arquivos is null || arquivos.Length == 0)
         {
-            AplicarResultadoSelecao(Result<FileMetadata>.Fail("Nenhum arquivo válido foi solto na área de importação."), _arquivoSelecionado is not null);
+            AplicarResultadoSelecao(Result<FileMetadata>.Fail("Nenhum arquivo válido foi solto na área de importação."),
+                _arquivoSelecionado is not null);
             return;
         }
 
         if (arquivos.Length > 1)
         {
-            AplicarResultadoSelecao(Result<FileMetadata>.Fail("Selecione apenas um arquivo por vez."), _arquivoSelecionado is not null);
+            AplicarResultadoSelecao(Result<FileMetadata>.Fail("Selecione apenas um arquivo por vez."),
+                _arquivoSelecionado is not null);
             return;
         }
 
@@ -155,10 +166,7 @@ public partial class MainWindow : Window
             CheckPathExists = true
         };
 
-        if (dialog.ShowDialog() != true)
-        {
-            return;
-        }
+        if (dialog.ShowDialog() != true) return;
 
         AplicarResultadoSelecao(MeshHelper.LerMetadadosArquivo(dialog.FileName), substituindo);
     }
@@ -170,11 +178,9 @@ public partial class MainWindow : Window
         if (!resultado.Success || resultado.Value is null)
         {
             if (_arquivoSelecionado is not null)
-            {
                 TxtArquivoStatus.Text = "Erro na nova seleção. Arquivo anterior mantido.";
-            }
 
-            MostrarFeedbackSelecao(sucesso: false, resultado.Error ?? "Não foi possível carregar as informações do arquivo.");
+            MostrarFeedbackSelecao(false, resultado.Error ?? "Não foi possível carregar as informações do arquivo.");
             return;
         }
 
@@ -191,7 +197,7 @@ public partial class MainWindow : Window
         var msg = substituindo
             ? $"Arquivo substituído com sucesso: {resultado.Value.Name}"
             : $"Arquivo selecionado com sucesso: {resultado.Value.Name}";
-        MostrarFeedbackSelecao(sucesso: true, msg);
+        MostrarFeedbackSelecao(true, msg);
     }
 
     private void MostrarFeedbackSelecao(bool sucesso, string mensagem)
@@ -203,7 +209,8 @@ public partial class MainWindow : Window
         BannerFeedbackSelecao.Visibility = Visibility.Visible;
     }
 
-    private static void AtualizarBannerStatus(Border banner, ProgressBar progress, TextBlock texto, StatusTipo tipo, string? mensagem)
+    private static void AtualizarBannerStatus(Border banner, ProgressBar progress, TextBlock texto, StatusTipo tipo,
+        string? mensagem)
     {
         if (tipo == StatusTipo.Oculto || string.IsNullOrWhiteSpace(mensagem))
         {
@@ -241,5 +248,13 @@ public partial class MainWindow : Window
         var brush = (Brush)new BrushConverter().ConvertFromString(hex)!;
         brush.Freeze();
         return brush;
+    }
+
+    private enum StatusTipo
+    {
+        Oculto,
+        Carregando,
+        Sucesso,
+        Erro
     }
 }

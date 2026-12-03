@@ -8,42 +8,42 @@
     <!-- Recursos visuais da janela e templates padronizados de botões e abas -->
     <Window.Resources>
         <Style TargetType="Label">
-            <Setter Property="Margin" Value="0,12,0,5"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#333333"/>
+            <Setter Property="Margin" Value="0,12,0,5" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#333333" />
         </Style>
 
         <Style TargetType="TextBox">
-            <Setter Property="Height" Value="30"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="BorderBrush" Value="#CCCCCC"/>
+            <Setter Property="Height" Value="30" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="BorderBrush" Value="#CCCCCC" />
         </Style>
 
         <!-- Estilo padronizado compartilhado pelos botões "Gerar Malha" das duas abas -->
         <Style x:Key="BotaoGerarMalhaStyle" TargetType="Button">
-            <Setter Property="Height" Value="42"/>
-            <Setter Property="Background" Value="#2F9E41"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="42" />
+            <Setter Property="Background" Value="#2F9E41" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Border" Background="{TemplateBinding Background}" CornerRadius="4">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <!-- Triggers visuais para hover e bloqueio durante o processamento -->
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="#268635"/>
+                                <Setter TargetName="Border" Property="Background" Value="#268635" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Border" Property="Opacity" Value="0.55"/>
+                                <Setter TargetName="Border" Property="Opacity" Value="0.55" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -52,14 +52,14 @@
         </Style>
 
         <Style x:Key="BotaoSelecionarArquivoStyle" TargetType="Button">
-            <Setter Property="Height" Value="36"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="#2F9E41"/>
-            <Setter Property="BorderBrush" Value="#2F9E41"/>
-            <Setter Property="BorderThickness" Value="1.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="#2F9E41" />
+            <Setter Property="BorderBrush" Value="#2F9E41" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -69,14 +69,14 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="4"
                                 Padding="12,4">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="#EEF7F0"/>
+                                <Setter TargetName="Border" Property="Background" Value="#EEF7F0" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Border" Property="Opacity" Value="0.5"/>
+                                <Setter TargetName="Border" Property="Opacity" Value="0.5" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -85,14 +85,14 @@
         </Style>
 
         <Style x:Key="BotaoSecundarioStyle" TargetType="Button">
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="Background" Value="#F4F6F8"/>
-            <Setter Property="Foreground" Value="#333333"/>
-            <Setter Property="BorderBrush" Value="#CCCCCC"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Background" Value="#F4F6F8" />
+            <Setter Property="Foreground" Value="#333333" />
+            <Setter Property="BorderBrush" Value="#CCCCCC" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -102,14 +102,14 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="4"
                                 Padding="10,4">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="#EAECEF"/>
+                                <Setter TargetName="Border" Property="Background" Value="#EAECEF" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Border" Property="Opacity" Value="0.5"/>
+                                <Setter TargetName="Border" Property="Opacity" Value="0.5" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -118,9 +118,9 @@
         </Style>
 
         <Style x:Key="BotaoRemoverStyle" TargetType="Button" BasedOn="{StaticResource BotaoSecundarioStyle}">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="#E02041"/>
-            <Setter Property="BorderBrush" Value="#E02041"/>
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="#E02041" />
+            <Setter Property="BorderBrush" Value="#E02041" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -130,14 +130,14 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="4"
                                 Padding="10,4">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="#FDECEE"/>
+                                <Setter TargetName="Border" Property="Background" Value="#FDECEE" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Border" Property="Opacity" Value="0.5"/>
+                                <Setter TargetName="Border" Property="Opacity" Value="0.5" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -147,10 +147,10 @@
 
         <!-- Template dos cabeçalhos de aba com destaque inferior em verde quando selecionados -->
         <Style x:Key="AbaLateralItemStyle" TargetType="TabItem">
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="#666666"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="#666666" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
@@ -166,18 +166,18 @@
                                        TextAlignment="Center"
                                        TextWrapping="Wrap"
                                        HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                                       VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="#F4F6F8"/>
+                                <Setter TargetName="TabBorder" Property="Background" Value="#F4F6F8" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter Property="Foreground" Value="#2F9E41"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
-                                <Setter TargetName="TabBorder" Property="Background" Value="White"/>
-                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="#2F9E41"/>
-                                <Setter TargetName="TabBorder" Property="BorderThickness" Value="0,0,0,3"/>
+                                <Setter Property="Foreground" Value="#2F9E41" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Setter TargetName="TabBorder" Property="Background" Value="White" />
+                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="#2F9E41" />
+                                <Setter TargetName="TabBorder" Property="BorderThickness" Value="0,0,0,3" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -187,22 +187,22 @@
 
         <!-- Template do TabControl dividindo igualmente os cabeçalhos via UniformGrid -->
         <Style x:Key="AbaLateralControlStyle" TargetType="TabControl">
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
                         <Grid KeyboardNavigation.TabNavigation="Local">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
 
-                            <UniformGrid Grid.Row="0" Rows="1" IsItemsHost="True" Background="White"/>
+                            <UniformGrid Grid.Row="0" Rows="1" IsItemsHost="True" Background="White" />
 
                             <Border Grid.Row="1" Background="{TemplateBinding Background}" Padding="20">
-                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
                             </Border>
                         </Grid>
                     </ControlTemplate>
@@ -214,19 +214,20 @@
     <!-- Layout principal: cabeçalho institucional fixo e área de trabalho dividida -->
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="80"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="80" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <!-- Cabeçalho institucional -->
         <Border Background="#2F9E41" BorderBrush="#E02041" BorderThickness="0,0,0,4">
             <StackPanel Orientation="Horizontal" Margin="20,0">
                 <Border Width="60" Height="60" Background="White" CornerRadius="4" Padding="5">
-                    <Image Source="Assets/images/logo-iff.jpeg" Stretch="Uniform"/>
+                    <Image Source="Assets/images/logo-iff.jpeg" Stretch="Uniform" />
                 </Border>
                 <StackPanel VerticalAlignment="Center" Margin="15,0,0,0">
-                    <TextBlock Text="Instituto Federal Fluminense" Foreground="White" FontSize="22" FontWeight="Bold"/>
-                    <TextBlock Text="Otimização Topológica e MEF" Foreground="#D0EAC5" FontSize="14" FontWeight="SemiBold"/>
+                    <TextBlock Text="Instituto Federal Fluminense" Foreground="White" FontSize="22" FontWeight="Bold" />
+                    <TextBlock Text="Otimização Topológica e MEF" Foreground="#D0EAC5" FontSize="14"
+                               FontWeight="SemiBold" />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -234,49 +235,56 @@
         <!-- Área de trabalho: painel lateral de entrada (esquerda) e gráfico OxyPlot (direita) -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300"/>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
             <!-- Painel lateral com duas abas independentes -->
             <Border Background="White" BorderBrush="#DDDDDD" BorderThickness="0,0,1,0">
                 <TabControl Style="{StaticResource AbaLateralControlStyle}">
                     <!-- Aba 1: Geração por Parâmetros de Execução -->
-                    <TabItem Header="Parâmetros de Execução" Style="{StaticResource AbaLateralItemStyle}">
+                    <TabItem Header="Parâmetros" Style="{StaticResource AbaLateralItemStyle}">
                         <Grid>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
-                            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel>
-                                    <TextBlock Text="Configurações da Malha" FontWeight="Bold" FontSize="16" Foreground="#2F9E41" Margin="0,0,0,12"/>
+                                    <TextBlock Text="Configurações da Malha" FontWeight="Bold" FontSize="16"
+                                               Foreground="#2F9E41" Margin="0,0,0,12" />
 
-                                    <Label Content="Nº de elementos em X (nelx):" Margin="0,0,0,5"/>
-                                    <TextBox x:Name="TxtNelx" Text="30"/>
+                                    <Label Content="Nº de elementos em X (nelx):" Margin="0,0,0,5" />
+                                    <TextBox x:Name="TxtNelx" Text="30" />
 
-                                    <Label Content="Nº de elementos em Y (nely):"/>
-                                    <TextBox x:Name="TxtNely" Text="10"/>
+                                    <Label Content="Nº de elementos em Y (nely):" />
+                                    <TextBox x:Name="TxtNely" Text="10" />
 
-                                    <Label Content="Comprimento em X (Lx):"/>
-                                    <TextBox x:Name="TxtLx" Text="3,0"/>
+                                    <Label Content="Comprimento em X (Lx):" />
+                                    <TextBox x:Name="TxtLx" Text="3,0" />
 
-                                    <Label Content="Largura em Y (Ly):"/>
-                                    <TextBox x:Name="TxtLy" Text="1,0"/>
+                                    <Label Content="Largura em Y (Ly):" />
+                                    <TextBox x:Name="TxtLy" Text="1,0" />
 
-                                    <Border x:Name="BannerStatusParametros" Margin="0,14,0,0" Padding="10,8" CornerRadius="4" BorderThickness="1" Visibility="Collapsed">
+                                    <Border x:Name="BannerStatusParametros" Margin="0,14,0,0" Padding="10,8"
+                                            CornerRadius="4" BorderThickness="1" Visibility="Collapsed">
                                         <StackPanel>
-                                            <ProgressBar x:Name="ProgressParametros" Height="4" Margin="0,0,0,6" IsIndeterminate="True"
-                                                         Foreground="#2F9E41" Background="#D0EAC5" BorderThickness="0" Visibility="Collapsed"/>
-                                            <TextBlock x:Name="TxtStatusParametros" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <ProgressBar x:Name="ProgressParametros" Height="4" Margin="0,0,0,6"
+                                                         IsIndeterminate="True"
+                                                         Foreground="#2F9E41" Background="#D0EAC5" BorderThickness="0"
+                                                         Visibility="Collapsed" />
+                                            <TextBlock x:Name="TxtStatusParametros" FontSize="12" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <Button x:Name="BtnGerarMalhaParametros" Grid.Row="1" Content="Gerar Malha" Margin="0,16,0,0"
-                                    Style="{StaticResource BotaoGerarMalhaStyle}" Click="BtnGerarMalhaParametros_Click"/>
+                            <Button x:Name="BtnGerarMalhaParametros" Grid.Row="1" Content="Gerar Malha"
+                                    Margin="0,16,0,0"
+                                    Style="{StaticResource BotaoGerarMalhaStyle}" Click="BtnGerarMalhaParametros_Click" />
                         </Grid>
                     </TabItem>
 
@@ -284,102 +292,130 @@
                     <TabItem Header="Envio de Arquivo" Style="{StaticResource AbaLateralItemStyle}">
                         <Grid>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
-                            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel>
-                                    <TextBlock Text="Importar Arquivo" FontWeight="Bold" FontSize="16" Foreground="#2F9E41" Margin="0,0,0,12"/>
+                                    <TextBlock Text="Importar Arquivo" FontWeight="Bold" FontSize="16"
+                                               Foreground="#2F9E41" Margin="0,0,0,12" />
 
                                     <!-- Área receptora de Drag and Drop e seleção nativa de arquivos -->
-                                    <Border x:Name="DropZoneArquivo" Padding="12" CornerRadius="4" BorderThickness="1.5"
+                                    <Border x:Name="DropZoneArquivo" Padding="12" CornerRadius="4"
+                                            BorderThickness="1.5"
                                             Background="#F4F6F8" BorderBrush="#CCCCCC" AllowDrop="True"
                                             PreviewDragEnter="DropZoneArquivo_DragEnterOrOver"
                                             PreviewDragOver="DropZoneArquivo_DragEnterOrOver"
                                             PreviewDragLeave="DropZoneArquivo_DragLeave"
                                             Drop="DropZoneArquivo_Drop">
                                         <StackPanel>
-                                            <TextBlock Text="Arraste e solte um arquivo aqui" FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="#333333" TextAlignment="Center" TextWrapping="Wrap"/>
-                                            <TextBlock Text="ou selecione manualmente no computador" Margin="0,2,0,10" FontSize="11"
-                                                       Foreground="#666666" TextAlignment="Center" TextWrapping="Wrap"/>
+                                            <TextBlock Text="Arraste e solte um arquivo aqui" FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#333333" TextAlignment="Center" TextWrapping="Wrap" />
+                                            <TextBlock Text="ou selecione manualmente no computador" Margin="0,2,0,10"
+                                                       FontSize="11"
+                                                       Foreground="#666666" TextAlignment="Center" TextWrapping="Wrap" />
 
                                             <Button x:Name="BtnSelecionarArquivo" Content="Selecionar Arquivo"
-                                                    Style="{StaticResource BotaoSelecionarArquivoStyle}" Click="BtnSelecionarArquivo_Click"/>
+                                                    Style="{StaticResource BotaoSelecionarArquivoStyle}"
+                                                    Click="BtnSelecionarArquivo_Click" />
                                         </StackPanel>
                                     </Border>
 
                                     <!-- Cartão de metadados exibido apenas após a seleção de um arquivo válido -->
-                                    <Border x:Name="CardArquivoSelecionado" Margin="0,12,0,0" Padding="10" CornerRadius="4"
-                                            Background="White" BorderBrush="#DDDDDD" BorderThickness="1" Visibility="Collapsed">
+                                    <Border x:Name="CardArquivoSelecionado" Margin="0,12,0,0" Padding="10"
+                                            CornerRadius="4"
+                                            Background="White" BorderBrush="#DDDDDD" BorderThickness="1"
+                                            Visibility="Collapsed">
                                         <StackPanel>
-                                            <TextBlock Text="Arquivo:" FontSize="11" FontWeight="SemiBold" Foreground="#666666"/>
-                                            <TextBlock x:Name="TxtArquivoNome" Margin="0,1,0,6" FontSize="13" FontWeight="SemiBold"
-                                                       Foreground="#333333" TextWrapping="Wrap"/>
+                                            <TextBlock Text="Arquivo:" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="#666666" />
+                                            <TextBlock x:Name="TxtArquivoNome" Margin="0,1,0,6" FontSize="13"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#333333" TextWrapping="Wrap" />
 
                                             <Grid Margin="0,0,0,6">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0" Margin="0,0,6,0">
-                                                    <TextBlock Text="Extensão:" FontSize="11" FontWeight="SemiBold" Foreground="#666666"/>
-                                                    <TextBlock x:Name="TxtArquivoExtensao" FontSize="12" Foreground="#333333"/>
+                                                    <TextBlock Text="Extensão:" FontSize="11" FontWeight="SemiBold"
+                                                               Foreground="#666666" />
+                                                    <TextBlock x:Name="TxtArquivoExtensao" FontSize="12"
+                                                               Foreground="#333333" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1">
-                                                    <TextBlock Text="Tamanho:" FontSize="11" FontWeight="SemiBold" Foreground="#666666"/>
-                                                    <TextBlock x:Name="TxtArquivoTamanho" FontSize="12" Foreground="#333333" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="Tamanho:" FontSize="11" FontWeight="SemiBold"
+                                                               Foreground="#666666" />
+                                                    <TextBlock x:Name="TxtArquivoTamanho" FontSize="12"
+                                                               Foreground="#333333" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </Grid>
 
-                                            <TextBlock Text="Status:" FontSize="11" FontWeight="SemiBold" Foreground="#666666"/>
-                                            <TextBlock x:Name="TxtArquivoStatus" FontSize="12" Foreground="#2F9E41" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="Status:" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="#666666" />
+                                            <TextBlock x:Name="TxtArquivoStatus" FontSize="12" Foreground="#2F9E41"
+                                                       FontWeight="SemiBold" TextWrapping="Wrap" />
 
                                             <Grid Margin="0,10,0,0">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="8"/>
-                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="8" />
+                                                    <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
 
-                                                <Button x:Name="BtnSubstituirArquivo" Grid.Column="0" Content="Substituir Arquivo"
-                                                        Style="{StaticResource BotaoSecundarioStyle}" Click="BtnSubstituirArquivo_Click"/>
+                                                <Button x:Name="BtnSubstituirArquivo" Grid.Column="0"
+                                                        Content="Substituir Arquivo"
+                                                        Style="{StaticResource BotaoSecundarioStyle}"
+                                                        Click="BtnSubstituirArquivo_Click" />
                                                 <Button x:Name="BtnRemoverArquivo" Grid.Column="2" Content="Remover"
-                                                        Style="{StaticResource BotaoRemoverStyle}" Click="BtnRemoverArquivo_Click"/>
+                                                        Style="{StaticResource BotaoRemoverStyle}"
+                                                        Click="BtnRemoverArquivo_Click" />
                                             </Grid>
                                         </StackPanel>
                                     </Border>
 
-                                    <TextBlock x:Name="TxtNenhumArquivo" Text="Nenhum arquivo selecionado." Margin="0,10,0,0"
-                                               FontSize="12" Foreground="#666666" FontStyle="Italic" TextAlignment="Center" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="TxtNenhumArquivo" Text="Nenhum arquivo selecionado."
+                                               Margin="0,10,0,0"
+                                               FontSize="12" Foreground="#666666" FontStyle="Italic"
+                                               TextAlignment="Center" TextWrapping="Wrap" />
 
-                                    <Border x:Name="BannerFeedbackSelecao" Margin="0,10,0,0" Padding="10,8" CornerRadius="4"
+                                    <Border x:Name="BannerFeedbackSelecao" Margin="0,10,0,0" Padding="10,8"
+                                            CornerRadius="4"
                                             BorderThickness="1" Visibility="Collapsed">
-                                        <TextBlock x:Name="TxtFeedbackSelecao" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="TxtFeedbackSelecao" FontSize="12" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" />
                                     </Border>
 
-                                    <Border x:Name="BannerStatusArquivo" Margin="0,10,0,0" Padding="10,8" CornerRadius="4"
+                                    <Border x:Name="BannerStatusArquivo" Margin="0,10,0,0" Padding="10,8"
+                                            CornerRadius="4"
                                             BorderThickness="1" Visibility="Collapsed">
                                         <StackPanel>
-                                            <ProgressBar x:Name="ProgressArquivo" Height="4" Margin="0,0,0,6" IsIndeterminate="True"
-                                                         Foreground="#2F9E41" Background="#D0EAC5" BorderThickness="0" Visibility="Collapsed"/>
-                                            <TextBlock x:Name="TxtStatusArquivo" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <ProgressBar x:Name="ProgressArquivo" Height="4" Margin="0,0,0,6"
+                                                         IsIndeterminate="True"
+                                                         Foreground="#2F9E41" Background="#D0EAC5" BorderThickness="0"
+                                                         Visibility="Collapsed" />
+                                            <TextBlock x:Name="TxtStatusArquivo" FontSize="12" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
                             </ScrollViewer>
 
                             <Button x:Name="BtnGerarMalhaArquivo" Grid.Row="1" Content="Gerar Malha" Margin="0,16,0,0"
-                                    Style="{StaticResource BotaoGerarMalhaStyle}" Click="BtnGerarMalhaArquivo_Click"/>
+                                    Style="{StaticResource BotaoGerarMalhaStyle}" Click="BtnGerarMalhaArquivo_Click" />
                         </Grid>
                     </TabItem>
                 </TabControl>
             </Border>
 
             <!-- Painel de visualização gráfica da malha -->
-            <Border Grid.Column="1" Background="White" Margin="15" CornerRadius="4" BorderBrush="#DDDDDD" BorderThickness="1">
-                <oxy:PlotView x:Name="PlotView" Margin="10"/>
+            <Border Grid.Column="1" Background="White" Margin="15" CornerRadius="4" BorderBrush="#DDDDDD"
+                    BorderThickness="1">
+                <oxy:PlotView x:Name="PlotView" Margin="10" />
             </Border>
         </Grid>
     </Grid>

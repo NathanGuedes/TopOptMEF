@@ -1,6 +1,8 @@
 # Guia de Colaboração
 
-O fluxo é simples: cada pessoa trabalha na sua própria branch e, ao terminar, mescla (merge) direto na `main`. **Não usamos Pull Requests** e **não apagamos branches**, para que o histórico de cada contribuição fique registrado no repositório.
+O fluxo é simples: cada pessoa trabalha na sua própria branch e, ao terminar, mescla (merge) direto na `main`. **Não
+usamos Pull Requests** e **não apagamos branches**, para que o histórico de cada contribuição fique registrado no
+repositório.
 
 ---
 
@@ -31,14 +33,16 @@ cd TopOptMEF
 > git clone git@github.com:NathanGuedes/TopOptMEF.git
 > ```
 
-Depois, configure seu nome e e-mail. Eles aparecem em cada commit que você fizer, então use o mesmo e-mail da sua conta no GitHub:
+Depois, configure seu nome e e-mail. Eles aparecem em cada commit que você fizer, então use o mesmo e-mail da sua conta
+no GitHub:
 
 ```bash
 git config --global user.name "Seu Nome"
 git config --global user.email "seu-email@exemplo.com"
 ```
 
-> Com `--global`, a configuração vale para todos os projetos do seu computador e só precisa ser feita uma vez. Para valer apenas neste projeto, rode os comandos dentro da pasta do projeto sem o `--global`.
+> Com `--global`, a configuração vale para todos os projetos do seu computador e só precisa ser feita uma vez. Para
+> valer apenas neste projeto, rode os comandos dentro da pasta do projeto sem o `--global`.
 
 Por fim, configure o Git para usar `merge` ao fazer `git pull` (combina com o fluxo deste guia):
 
@@ -76,6 +80,7 @@ git push origin seunome/descricao-da-tarefa
 ```
 
 Dicas:
+
 - Faça commits pequenos e frequentes.
 - Escreva mensagens claras, explicando **o que** mudou e **por quê**.
 - Envie (`push`) sua branch com frequência para não perder trabalho.
@@ -154,13 +159,13 @@ Em caso de dúvida sobre qual código manter, **converse com quem fez a outra al
 
 ## Resumo rápido
 
-| O que fazer | Comando |
-|---|---|
-| Clonar o projeto (1ª vez) | `git clone https://github.com/NathanGuedes/TopOptMEF.git` |
-| Criar branch | `git checkout -b seunome/tarefa` |
-| Enviar alterações | `git push origin seunome/tarefa` |
-| Atualizar com a main | `git merge origin/main` |
-| Mesclar na main | `git checkout main && git pull && git merge --no-ff seunome/tarefa && git push` |
+| O que fazer               | Comando                                                                         |
+|---------------------------|---------------------------------------------------------------------------------|
+| Clonar o projeto (1ª vez) | `git clone https://github.com/NathanGuedes/TopOptMEF.git`                       |
+| Criar branch              | `git checkout -b seunome/tarefa`                                                |
+| Enviar alterações         | `git push origin seunome/tarefa`                                                |
+| Atualizar com a main      | `git merge origin/main`                                                         |
+| Mesclar na main           | `git checkout main && git pull && git merge --no-ff seunome/tarefa && git push` |
 
 ---
 
