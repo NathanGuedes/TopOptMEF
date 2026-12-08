@@ -98,6 +98,25 @@ public partial class MainWindow : Window
                 "Processando arquivo e gerando malha...");
 
             var caminho = _arquivoSelecionado.FullPath;
+
+            // Arquivos .msh trazem a malha pronta; os demais trazem apenas parâmetros.
+            if (caminho.EndsWith(".msh", StringComparison.OrdinalIgnoreCase))
+            {
+                var leitura = await Task.Run(() => MshParser.Ler(caminho)); // lê sem travar a tela
+
+                if (!leitura.Success || leitura.Value is null)
+                {
+                    AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Erro,
+                        leitura.Error);
+                    return;
+                }
+
+                PlotView.Model = MshParser.CriarModelo(leitura.Value, _arquivoSelecionado.Name);
+                AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Sucesso,
+                    $"Malha carregada de \"{_arquivoSelecionado.Name}\".");
+                return;
+            }
+
             var resultado = await Task.Run(() => MeshHelper.LerParametrosArquivo(caminho));
 
             if (!resultado.Success || resultado.Value is null)
@@ -160,7 +179,7 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = substituindo ? "Substituir Arquivo" : "Selecionar Arquivo",
-            Filter = "Todos os arquivos (*.*)|*.*",
+            Filter = "Malha Gmsh (*.msh)|*.msh|Todos os arquivos (*.*)|*.*",
             Multiselect = false,
             CheckFileExists = true,
             CheckPathExists = true
