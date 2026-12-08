@@ -60,37 +60,29 @@ public static class MshParser
         // amigável na tela, sem fechar o programa.
         try
         {
-            var linhasBrutas = File.ReadAllLines(caminho);
-            var linhas = new List<string>(linhasBrutas.Length);
+            // "using var" fecha o arquivo automaticamente ao final do método, mesmo se houver erro.
+            // StreamReader lê uma linha por vez em vez de carregar o arquivo inteiro na memória.
+            using var leitor = new StreamReader(caminho);
 
-            for (var k = 0; k < linhasBrutas.Length; k++)
-            {
-                var limpa = linhasBrutas[k].Trim();
-                if (limpa.Length > 0)
-                    linhas.Add(limpa);
-            }
-
-            if (linhas.Count == 0)
-                return Result<MalhaMsh>.Fail("O arquivo .msh está vazio.");
-
+            var arquivoVazio = true;
             var versao = "";
             var formatoEncontrado = false;
             var nos = new Dictionary<int, DataPoint>();
             var elementos = new List<int[]>();
 
-            var i = 0;
-            while (i < linhas.Count)
+            while (LerLinhaNaoVazia(leitor) is { } linha)
             {
-                var linha = linhas[i];
+                arquivoVazio = false;
 
                 if (linha == "$MeshFormat")
                 {
                     formatoEncontrado = true;
-                    if (i + 1 >= linhas.Count)
+                    var linhaFormato = LerLinhaNaoVazia(leitor);
+                    if (linhaFormato is null)
                         return Result<MalhaMsh>.Fail("Seção $MeshFormat incompleta.");
 
                     // null no Split indica qualquer espaço em branco (espaço, tabulação etc.).
-                    var campos = linhas[i + 1].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                    var campos = linhaFormato.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                     if (campos.Length < 3)
                         return Result<MalhaMsh>.Fail("Cabeçalho $MeshFormat inválido.");
 
@@ -105,42 +97,42 @@ public static class MshParser
                     if (versao != "2.2" && versao != "4.1")
                         return Result<MalhaMsh>.Fail($"Versão '{versao}' não suportada. Use Gmsh 2.2 ou 4.1.");
 
-                    if (i + 2 >= linhas.Count || linhas[i + 2] != "$EndMeshFormat")
+                    var fimFormato = LerLinhaNaoVazia(leitor);
+                    if (fimFormato != "$EndMeshFormat")
                         return Result<MalhaMsh>.Fail("Seção $MeshFormat incompleta (sem $EndMeshFormat).");
-
-                    i += 3;
                 }
                 else if (linha == "$Nodes")
                 {
                     if (!formatoEncontrado)
                         return Result<MalhaMsh>.Fail("A seção $MeshFormat deve aparecer antes de $Nodes.");
 
-                    i = versao == "2.2"
-                        ? LerNos2(linhas, i + 1, nos)
-                        : LerNos4(linhas, i + 1, nos);
+                    if (versao == "2.2")
+                        LerNos2(leitor, nos);
+                    else
+                        LerNos4(leitor, nos);
                 }
                 else if (linha == "$Elements")
                 {
                     if (!formatoEncontrado)
                         return Result<MalhaMsh>.Fail("A seção $MeshFormat deve aparecer antes de $Elements.");
 
-                    i = versao == "2.2"
-                        ? LerElementos2(linhas, i + 1, elementos)
-                        : LerElementos4(linhas, i + 1, elementos);
+                    if (versao == "2.2")
+                        LerElementos2(leitor, elementos);
+                    else
+                        LerElementos4(leitor, elementos);
                 }
                 else if (linha.StartsWith('$') && !linha.StartsWith("$End", StringComparison.Ordinal))
                 {
                     // Seções que este leitor não usa (ex.: $PhysicalNames, $Entities) são puladas até o $End correspondente.
                     var fimSecao = "$End" + linha.Substring(1);
-                    i++;
+                    string? linhaSecao;
+                    do
+                    {
+                        linhaSecao = LerLinhaNaoVazia(leitor);
+                    } while (linhaSecao is not null && linhaSecao != fimSecao);
 
-                    while (i < linhas.Count && linhas[i] != fimSecao)
-                        i++;
-
-                    if (i >= linhas.Count)
+                    if (linhaSecao is null)
                         return Result<MalhaMsh>.Fail($"Seção {linha} cortada no meio (sem {fimSecao}).");
-
-                    i++;
                 }
                 else
                 {
@@ -150,6 +142,9 @@ public static class MshParser
                     return Result<MalhaMsh>.Fail("Arquivo .msh com estrutura inválida fora de seção.");
                 }
             }
+
+            if (arquivoVazio)
+                return Result<MalhaMsh>.Fail("O arquivo .msh está vazio.");
 
             if (!formatoEncontrado)
                 return Result<MalhaMsh>.Fail("Seção $MeshFormat não encontrada no arquivo.");
@@ -241,6 +236,9 @@ public static class MshParser
             StrokeThickness = 1.5
         };
 
+        // Reserva o espaço exato na lista (3 pontos por aresta) para evitar realocações repetidas na memória.
+        serie.Points.Capacity = arestas.Count * 3;
+
         foreach (var (a, b) in arestas)
         {
             serie.Points.Add(malha.Nos[a]);
@@ -277,18 +275,41 @@ public static class MshParser
     }
 
     /// <summary>
+    ///     Lê a próxima linha não vazia do arquivo, já sem espaços nas pontas, ou devolve <c>null</c> no fim do arquivo.
+    /// </summary>
+    private static string? LerLinhaNaoVazia(StreamReader leitor)
+    {
+        while (leitor.ReadLine() is { } linhaBruta)
+        {
+            var linha = linhaBruta.Trim();
+            if (linha.Length > 0)
+                return linha;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Devolve a próxima linha não vazia sem espaços nas pontas, ou lança <see cref="FormatException" /> se o arquivo acabar.
+    /// </summary>
+    private static string Proxima(StreamReader leitor)
+    {
+        return LerLinhaNaoVazia(leitor)
+               ?? throw new FormatException("Arquivo .msh cortado no meio antes do fim da seção.");
+    }
+
+    /// <summary>
     ///     Lê os nós da seção <c>$Nodes</c> no formato Gmsh 2.2 (um nó por linha: id x y z).
     /// </summary>
-    private static int LerNos2(List<string> linhas, int inicio, Dictionary<int, DataPoint> nos)
+    private static void LerNos2(StreamReader leitor, Dictionary<int, DataPoint> nos)
     {
-        var qtdNos = int.Parse(linhas[inicio], CultureInfo.InvariantCulture);
+        var qtdNos = int.Parse(Proxima(leitor), CultureInfo.InvariantCulture);
         if (qtdNos < 0)
             throw new FormatException("Quantidade de nós negativa na seção $Nodes.");
 
-        var indice = inicio + 1;
         for (var n = 0; n < qtdNos; n++)
         {
-            var campos = linhas[indice].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var campos = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (campos.Length < 4)
                 throw new FormatException("Linha de nó inválida na versão 2.2.");
 
@@ -301,28 +322,24 @@ public static class MshParser
                 throw new FormatException("Coordenada numérica inválida em $Nodes.");
 
             nos.Add(id, new DataPoint(x, y));
-            indice++;
         }
 
-        if (indice >= linhas.Count || linhas[indice] != "$EndNodes")
+        if (Proxima(leitor) != "$EndNodes")
             throw new FormatException("Seção $Nodes não termina com $EndNodes.");
-
-        return indice + 1;
     }
 
     /// <summary>
     ///     Lê os elementos da seção <c>$Elements</c> no formato Gmsh 2.2, mantendo apenas triângulos e quadriláteros.
     /// </summary>
-    private static int LerElementos2(List<string> linhas, int inicio, List<int[]> elementos)
+    private static void LerElementos2(StreamReader leitor, List<int[]> elementos)
     {
-        var qtdElementos = int.Parse(linhas[inicio], CultureInfo.InvariantCulture);
+        var qtdElementos = int.Parse(Proxima(leitor), CultureInfo.InvariantCulture);
         if (qtdElementos < 0)
             throw new FormatException("Quantidade de elementos negativa na seção $Elements.");
 
-        var indice = inicio + 1;
         for (var e = 0; e < qtdElementos; e++)
         {
-            var campos = linhas[indice].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var campos = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (campos.Length < 3)
                 throw new FormatException("Linha de elemento inválida na versão 2.2.");
 
@@ -345,22 +362,18 @@ public static class MshParser
 
                 elementos.Add(nosElemento);
             }
-
-            indice++;
         }
 
-        if (indice >= linhas.Count || linhas[indice] != "$EndElements")
+        if (Proxima(leitor) != "$EndElements")
             throw new FormatException("Seção $Elements não termina com $EndElements.");
-
-        return indice + 1;
     }
 
     /// <summary>
     ///     Lê os nós da seção <c>$Nodes</c> no formato Gmsh 4.1 (agrupados em blocos).
     /// </summary>
-    private static int LerNos4(List<string> linhas, int inicio, Dictionary<int, DataPoint> nos)
+    private static void LerNos4(StreamReader leitor, Dictionary<int, DataPoint> nos)
     {
-        var cabecalho = linhas[inicio].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var cabecalho = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (cabecalho.Length < 4)
             throw new FormatException("Cabeçalho $Nodes inválido na versão 4.1.");
 
@@ -368,10 +381,9 @@ public static class MshParser
         if (qtdBlocos < 0)
             throw new FormatException("Quantidade de blocos negativa na seção $Nodes.");
 
-        var indice = inicio + 1;
         for (var b = 0; b < qtdBlocos; b++)
         {
-            var bloco = linhas[indice].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var bloco = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (bloco.Length < 4)
                 throw new FormatException("Cabeçalho de bloco inválido em $Nodes (4.1).");
 
@@ -379,19 +391,15 @@ public static class MshParser
             if (qtdNoBloco < 0)
                 throw new FormatException("Quantidade de nós negativa em bloco.");
 
-            indice++;
-
             // Na versão 4.1, todos os ids do bloco aparecem primeiro e só depois vêm as coordenadas.
-            var ids = new int[qtdNoBloco];
+            // List<int> cresce sob demanda para evitar reservar memória gigante caso qtdNoBloco esteja corrompido.
+            var ids = new List<int>();
             for (var n = 0; n < qtdNoBloco; n++)
-            {
-                ids[n] = int.Parse(linhas[indice], CultureInfo.InvariantCulture);
-                indice++;
-            }
+                ids.Add(int.Parse(Proxima(leitor), CultureInfo.InvariantCulture));
 
             for (var n = 0; n < qtdNoBloco; n++)
             {
-                var coords = linhas[indice].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                var coords = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                 if (coords.Length < 3)
                     throw new FormatException("Linha de coordenadas inválida em $Nodes (4.1).");
 
@@ -403,22 +411,19 @@ public static class MshParser
                     throw new FormatException("Coordenada numérica inválida em $Nodes (4.1).");
 
                 nos.Add(ids[n], new DataPoint(x, y));
-                indice++;
             }
         }
 
-        if (indice >= linhas.Count || linhas[indice] != "$EndNodes")
+        if (Proxima(leitor) != "$EndNodes")
             throw new FormatException("Seção $Nodes não termina com $EndNodes.");
-
-        return indice + 1;
     }
 
     /// <summary>
     ///     Lê os elementos da seção <c>$Elements</c> no formato Gmsh 4.1 (blocos cujo tipo vem no cabeçalho).
     /// </summary>
-    private static int LerElementos4(List<string> linhas, int inicio, List<int[]> elementos)
+    private static void LerElementos4(StreamReader leitor, List<int[]> elementos)
     {
-        var cabecalho = linhas[inicio].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var cabecalho = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (cabecalho.Length < 4)
             throw new FormatException("Cabeçalho $Elements inválido na versão 4.1.");
 
@@ -426,10 +431,9 @@ public static class MshParser
         if (qtdBlocos < 0)
             throw new FormatException("Quantidade de blocos negativa na seção $Elements.");
 
-        var indice = inicio + 1;
         for (var b = 0; b < qtdBlocos; b++)
         {
-            var bloco = linhas[indice].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var bloco = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (bloco.Length < 4)
                 throw new FormatException("Cabeçalho de bloco inválido em $Elements (4.1).");
 
@@ -438,13 +442,12 @@ public static class MshParser
             if (qtdNoBloco < 0)
                 throw new FormatException("Quantidade de elementos negativa em bloco.");
 
-            indice++;
-
             for (var e = 0; e < qtdNoBloco; e++)
             {
+                var linhaElemento = Proxima(leitor);
                 if (tipo == 2 || tipo == 3)
                 {
-                    var campos = linhas[indice].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                    var campos = linhaElemento.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                     var qtdNosElemento = tipo == 2 ? 3 : 4;
 
                     // Na 4.1, campos[0] é o id do elemento e os nós vêm logo em seguida.
@@ -457,19 +460,10 @@ public static class MshParser
 
                     elementos.Add(nosElemento);
                 }
-                else
-                {
-                    // Garante que a linha exista mesmo para tipos ignorados, detectando arquivo cortado.
-                    _ = linhas[indice];
-                }
-
-                indice++;
             }
         }
 
-        if (indice >= linhas.Count || linhas[indice] != "$EndElements")
+        if (Proxima(leitor) != "$EndElements")
             throw new FormatException("Seção $Elements não termina com $EndElements.");
-
-        return indice + 1;
     }
 }
