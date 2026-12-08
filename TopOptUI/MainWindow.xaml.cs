@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace TopOptUI;
@@ -19,6 +20,8 @@ public partial class MainWindow : Window
     private static readonly Brush CinzaFundo = CriarBrush("#F4F6F8");
 
     private FileMetadata? _arquivoSelecionado;
+    // Guarda um temporizador ativo por banner para cancelar o sumiço anterior quando uma nova mensagem aparece.
+    private readonly Dictionary<Border, DispatcherTimer> _temporizadoresBanner = new();
 
     /// <summary>
     ///     Inicializa os componentes visuais da janela e renderiza a malha inicial padrão sem disparar banners de execução.
@@ -26,7 +29,20 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // Assina TextChanged depois de InitializeComponent para ignorar o preenchimento inicial feito pelo XAML.
+        TxtNelx.TextChanged += Parametro_TextChanged;
+        TxtNely.TextChanged += Parametro_TextChanged;
+        TxtLx.TextChanged += Parametro_TextChanged;
+        TxtLy.TextChanged += Parametro_TextChanged;
+
         InicializarMalhaPadrao();
+    }
+
+    private void Parametro_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        // Qualquer edição nos campos invalida o aviso anterior da aba de parâmetros.
+        AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Oculto, null);
     }
 
     private void InicializarMalhaPadrao()
@@ -78,18 +94,24 @@ public partial class MainWindow : Window
         _arquivoSelecionado = null;
         CardArquivoSelecionado.Visibility = Visibility.Collapsed;
         TxtNenhumArquivo.Visibility = Visibility.Visible;
-        BannerFeedbackSelecao.Visibility = Visibility.Collapsed;
+        EsconderFeedbackSelecao();
         AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Oculto, null);
     }
 
     private async void BtnGerarMalhaArquivo_Click(object sender, RoutedEventArgs e)
     {
+        // Limpa qualquer feedback de seleção anterior para não misturar erro e sucesso na mesma aba.
+        EsconderFeedbackSelecao();
+
         if (_arquivoSelecionado is null)
         {
             AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Erro,
                 "Selecione ou arraste um arquivo antes de gerar a malha.");
             return;
         }
+
+        // Restaura o status do cartão caso o usuário tenha tentado uma nova seleção inválida antes de gerar com o arquivo anterior.
+        TxtArquivoStatus.Text = "Pronto para gerar a malha.";
 
         DefinirControlesArquivoHabilitados(false);
         try
@@ -221,16 +243,29 @@ public partial class MainWindow : Window
 
     private void MostrarFeedbackSelecao(bool sucesso, string mensagem)
     {
+        PararTemporizadorBanner(BannerFeedbackSelecao);
+
         BannerFeedbackSelecao.Background = sucesso ? VerdeSuave : VermelhoSuave;
         BannerFeedbackSelecao.BorderBrush = sucesso ? VerdePrincipal : VermelhoDestaque;
         TxtFeedbackSelecao.Foreground = sucesso ? VerdePrincipal : VermelhoDestaque;
         TxtFeedbackSelecao.Text = mensagem;
         BannerFeedbackSelecao.Visibility = Visibility.Visible;
+
+        if (sucesso)
+            AgendarSumicoBanner(BannerFeedbackSelecao);
     }
 
-    private static void AtualizarBannerStatus(Border banner, ProgressBar progress, TextBlock texto, StatusTipo tipo,
+    private void EsconderFeedbackSelecao()
+    {
+        PararTemporizadorBanner(BannerFeedbackSelecao);
+        BannerFeedbackSelecao.Visibility = Visibility.Collapsed;
+    }
+
+    private void AtualizarBannerStatus(Border banner, ProgressBar progress, TextBlock texto, StatusTipo tipo,
         string? mensagem)
     {
+        PararTemporizadorBanner(banner);
+
         if (tipo == StatusTipo.Oculto || string.IsNullOrWhiteSpace(mensagem))
         {
             banner.Visibility = Visibility.Collapsed;
@@ -245,6 +280,34 @@ public partial class MainWindow : Window
         texto.Text = mensagem;
         progress.Visibility = tipo == StatusTipo.Carregando ? Visibility.Visible : Visibility.Collapsed;
         banner.Visibility = Visibility.Visible;
+
+        if (tipo == StatusTipo.Sucesso)
+            AgendarSumicoBanner(banner);
+    }
+
+    private void AgendarSumicoBanner(Border banner)
+    {
+        PararTemporizadorBanner(banner);
+
+        // DispatcherTimer dispara na thread da interface gráfica após 4 segundos para ocultar o aviso de sucesso.
+        var temporizador = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(4)
+        };
+        temporizador.Tick += (_, _) =>
+        {
+            PararTemporizadorBanner(banner);
+            banner.Visibility = Visibility.Collapsed;
+        };
+
+        _temporizadoresBanner[banner] = temporizador;
+        temporizador.Start();
+    }
+
+    private void PararTemporizadorBanner(Border banner)
+    {
+        if (_temporizadoresBanner.Remove(banner, out var temporizador))
+            temporizador.Stop();
     }
 
     private void DefinirControlesArquivoHabilitados(bool habilitado)
