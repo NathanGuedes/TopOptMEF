@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
-using OxyPlot;
 
 namespace TopOptUI;
 
@@ -28,7 +27,7 @@ public partial class MainWindow : Window
     private bool _temMalhaCarregada;
 
     /// <summary>
-    ///     Inicializa os componentes visuais da janela e renderiza a malha inicial padrão sem disparar banners de execução.
+    ///     Inicializa os componentes visuais da janela sem renderizar malha inicial no OxyPlot.
     /// </summary>
     public MainWindow()
     {
@@ -40,24 +39,13 @@ public partial class MainWindow : Window
         TxtLx.TextChanged += Parametro_TextChanged;
         TxtLy.TextChanged += Parametro_TextChanged;
 
-        PlotView.Model = CriarModeloInicial();
+        PlotView.Model = null;
     }
 
     private void Parametro_TextChanged(object sender, TextChangedEventArgs e)
     {
         // Qualquer edição nos campos invalida o aviso anterior da aba de parâmetros.
         AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Oculto, null);
-    }
-
-    // Cria uma nova instância do gráfico inicial padrão (a mesma exibida ao abrir o programa).
-    // Devolve o PlotModel padrão ou null se os campos de parâmetros estiverem inválidos.
-    private PlotModel? CriarModeloInicial()
-    {
-        var resultado = MeshHelper.ValidarParametros(TxtNelx.Text, TxtNely.Text, TxtLx.Text, TxtLy.Text);
-        if (resultado is { Success: true, Value: not null })
-            return MeshHelper.CriarModeloMalha(resultado.Value);
-
-        return null;
     }
 
     private async void BtnGerarMalhaParametros_Click(object sender, RoutedEventArgs e)
@@ -108,8 +96,8 @@ public partial class MainWindow : Window
     // Não exibe diálogo de confirmação e não falha mesmo se nenhuma malha estiver carregada.
     private void BtnLimparMalha_Click(object sender, RoutedEventArgs e)
     {
-        // Substitui por um novo PlotModel inicial para soltar a referência da malha anterior da memória.
-        PlotView.Model = CriarModeloInicial();
+        // Substitui por null para restaurar o gráfico vazio inicial e soltar a malha anterior da memória.
+        PlotView.Model = null;
         _temMalhaCarregada = false;
         BtnLimparMalha.IsEnabled = false;
 
