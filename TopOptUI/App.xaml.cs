@@ -1,6 +1,4 @@
-﻿using System.Windows;
-
-namespace TopOptUI;
+﻿namespace TopOptUI;
 
 /// <summary>
 ///     Ponto de entrada da aplicação WPF, responsável pela inicialização do ciclo de vida e abertura da janela principal

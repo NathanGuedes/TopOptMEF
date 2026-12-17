@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using OxyPlot;
 
 namespace TopOptUI;
 
@@ -17,11 +18,14 @@ public partial class MainWindow : Window
     private static readonly Brush VermelhoDestaque = CriarBrush("#E02041");
     private static readonly Brush VermelhoSuave = CriarBrush("#FDECEE");
     private static readonly Brush CinzaBorda = CriarBrush("#CCCCCC");
+
     private static readonly Brush CinzaFundo = CriarBrush("#F4F6F8");
 
-    private FileMetadata? _arquivoSelecionado;
     // Guarda um temporizador ativo por banner para cancelar o sumiço anterior quando uma nova mensagem aparece.
     private readonly Dictionary<Border, DispatcherTimer> _temporizadoresBanner = new();
+
+    private FileMetadata? _arquivoSelecionado;
+    private bool _temMalhaCarregada;
 
     /// <summary>
     ///     Inicializa os componentes visuais da janela e renderiza a malha inicial padrão sem disparar banners de execução.
@@ -36,7 +40,7 @@ public partial class MainWindow : Window
         TxtLx.TextChanged += Parametro_TextChanged;
         TxtLy.TextChanged += Parametro_TextChanged;
 
-        InicializarMalhaPadrao();
+        PlotView.Model = CriarModeloInicial();
     }
 
     private void Parametro_TextChanged(object sender, TextChangedEventArgs e)
@@ -45,11 +49,15 @@ public partial class MainWindow : Window
         AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Oculto, null);
     }
 
-    private void InicializarMalhaPadrao()
+    // Cria uma nova instância do gráfico inicial padrão (a mesma exibida ao abrir o programa).
+    // Devolve o PlotModel padrão ou null se os campos de parâmetros estiverem inválidos.
+    private PlotModel? CriarModeloInicial()
     {
         var resultado = MeshHelper.ValidarParametros(TxtNelx.Text, TxtNely.Text, TxtLx.Text, TxtLy.Text);
         if (resultado is { Success: true, Value: not null })
-            PlotView.Model = MeshHelper.CriarModeloMalha(resultado.Value);
+            return MeshHelper.CriarModeloMalha(resultado.Value);
+
+        return null;
     }
 
     private async void BtnGerarMalhaParametros_Click(object sender, RoutedEventArgs e)
@@ -70,6 +78,8 @@ public partial class MainWindow : Window
             await Task.Yield();
 
             PlotView.Model = MeshHelper.CriarModeloMalha(validacao.Value);
+            _temMalhaCarregada = false;
+            BtnLimparMalha.IsEnabled = false;
             AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Sucesso,
                 "Malha gerada com sucesso a partir dos parâmetros.");
         }
@@ -91,7 +101,31 @@ public partial class MainWindow : Window
 
     private void BtnRemoverArquivo_Click(object sender, RoutedEventArgs e)
     {
+        LimparEstadoArquivo();
+    }
+
+    // Restaura o gráfico OxyPlot ao estado inicial, limpa os textos de arquivo/status e desabilita o botão.
+    // Não exibe diálogo de confirmação e não falha mesmo se nenhuma malha estiver carregada.
+    private void BtnLimparMalha_Click(object sender, RoutedEventArgs e)
+    {
+        // Substitui por um novo PlotModel inicial para soltar a referência da malha anterior da memória.
+        PlotView.Model = CriarModeloInicial();
+        _temMalhaCarregada = false;
+        BtnLimparMalha.IsEnabled = false;
+
+        // Limpa seleção, metadados e banners de status da aba de arquivo.
+        LimparEstadoArquivo();
+    }
+
+    // Zera o arquivo selecionado e oculta cartão e banners da aba de arquivo.
+    private void LimparEstadoArquivo()
+    {
         _arquivoSelecionado = null;
+        TxtArquivoNome.Text = string.Empty;
+        TxtArquivoNome.ToolTip = null;
+        TxtArquivoExtensao.Text = string.Empty;
+        TxtArquivoTamanho.Text = string.Empty;
+        TxtArquivoStatus.Text = string.Empty;
         CardArquivoSelecionado.Visibility = Visibility.Collapsed;
         TxtNenhumArquivo.Visibility = Visibility.Visible;
         EsconderFeedbackSelecao();
@@ -134,6 +168,7 @@ public partial class MainWindow : Window
                 }
 
                 PlotView.Model = MshParser.CriarModelo(leitura.Value, _arquivoSelecionado.Name);
+                _temMalhaCarregada = true;
                 AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Sucesso,
                     $"Malha carregada de \"{_arquivoSelecionado.Name}\".");
                 return;
@@ -149,6 +184,7 @@ public partial class MainWindow : Window
             }
 
             PlotView.Model = MeshHelper.CriarModeloMalha(resultado.Value);
+            _temMalhaCarregada = true;
             AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Sucesso,
                 $"Malha gerada com sucesso a partir de \"{_arquivoSelecionado.Name}\".");
         }
@@ -317,6 +353,7 @@ public partial class MainWindow : Window
         BtnSubstituirArquivo.IsEnabled = habilitado;
         BtnRemoverArquivo.IsEnabled = habilitado;
         BtnGerarMalhaArquivo.IsEnabled = habilitado;
+        BtnLimparMalha.IsEnabled = habilitado && _temMalhaCarregada;
     }
 
     private void AtualizarDestaqueDropZone(bool ativo)
