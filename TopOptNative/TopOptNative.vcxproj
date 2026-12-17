@@ -133,6 +133,9 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
     </Link>
+    <PostBuildEvent>
+      <Command>xcopy /y /d "$(OutDir)TopOptNative.dll" "$(SolutionDir)Build\Release\net10.0-windows\"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
@@ -152,12 +155,17 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
     </Link>
+    <PostBuildEvent>
+      <Command>xcopy /y /d "$(OutDir)TopOptNative.dll" "$(SolutionDir)Build\Release\net10.0-windows\"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
     <None Include="cpp.hint" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ElementoQ4.h" />
+    <ClInclude Include="MapeamentoGDL.h" />
+    <ClInclude Include="MatrizGlobal.h" />
     <ClInclude Include="TopOptNative.h" />
   </ItemGroup>
   <ItemGroup>

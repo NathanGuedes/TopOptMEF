@@ -48,3 +48,7 @@ extern "C" {
 extern "C" {
     TOPOPT_API void CalcularD(DadosUI dados, double* resultados);
 }
+extern "C" {
+	// Função para calcular a matriz global de rigidez K
+    TOPOPT_API void CalcularKGlobal(DadosUI dados, double* resultados);
+}
