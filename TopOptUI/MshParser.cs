@@ -6,464 +6,357 @@ using OxyPlot.Series;
 
 namespace TopOptUI;
 
-/// <summary>
-///     Guarda os dados da malha lida de um arquivo .msh.
-/// </summary>
-/// <remarks>
-///     Em C#, um <c>record</c> é uma classe simplificada usada apenas para guardar dados.
-/// </remarks>
-/// <param name="Nos">Dicionário que liga o id de cada nó à sua coordenada (x, y) no gráfico.</param>
-/// <param name="Elementos">Lista em que cada item é um vetor com os ids dos nós de um triângulo ou quadrilátero.</param>
+// "record" é uma classe simplificada só para guardar dados (como dataclass/struct).
+// Dictionary equivale a um dict (Python) ou Map (Java/JS); List é uma lista dinâmica.
 public sealed record MalhaMsh(Dictionary<int, DataPoint> Nos, List<int[]> Elementos);
 
-/// <summary>
-///     Lê arquivos de malha no formato Gmsh (.msh, versões 2.2 e 4.1 em texto) e monta o gráfico 2D no OxyPlot.
-///     <para>
-///         Fluxo geral: ler as linhas do arquivo -> validar <c>$MeshFormat</c> (versão e tipo texto) ->
-///         ler <c>$Nodes</c> -> ler <c>$Elements</c> (apenas triângulos tipo 2 e quadriláteros tipo 3) ->
-///         conferir se todos os nós existem -> transformar as arestas em uma <see cref="LineSeries" />.
-///     </para>
-///     <para>
-///         Mini exemplo de arquivo .msh (versão 2.2, 1 triângulo):
-///         <code>
-///         $MeshFormat
-///         2.2 0 8
-///         $EndMeshFormat
-///         $Nodes
-///         3
-///         1 0 0 0
-///         2 1 0 0
-///         3 0 1 0
-///         $EndNodes
-///         $Elements
-///         1
-///         1 2 2 0 1 1 2 3
-///         $EndElements
-///         </code>
-///     </para>
-/// </summary>
 public static class MshParser
 {
-    /// <summary>
-    ///     Abre um arquivo .msh, valida seu formato e devolve a malha lida ou uma mensagem de erro.
-    /// </summary>
-    /// <param name="caminho">Caminho completo do arquivo .msh no computador.</param>
-    /// <returns>
-    ///     Um <see cref="Result{T}" /> com a <see cref="MalhaMsh" /> em caso de sucesso, ou a descrição do erro.
-    /// </returns>
+    private const int TipoTriangulo = 2;
+    private const int TipoQuadrilatero = 3;
+
+    // Recebe o caminho de um arquivo .msh (versão 2.2 ou 4.1 em texto).
+    // Devolve Result.Ok com a malha, ou Result.Fail com mensagem em PT-BR (nunca lança exceção).
     public static Result<MalhaMsh> Ler(string caminho)
     {
         if (string.IsNullOrWhiteSpace(caminho))
             return Result<MalhaMsh>.Fail("Nenhum caminho de arquivo foi informado.");
 
-        // Um único try/catch garante que qualquer falha de leitura ou arquivo malformado vire mensagem de erro
-        // amigável na tela, sem fechar o programa.
+        // Converte qualquer falha de leitura ou formato em Result.Fail para a tela exibir o erro.
         try
         {
-            // "using var" fecha o arquivo automaticamente ao final do método, mesmo se houver erro.
-            // StreamReader lê uma linha por vez em vez de carregar o arquivo inteiro na memória.
+            // "using var" fecha o arquivo ao fim do bloco, mesmo se der erro (equivale a try/finally ou "with").
             using var leitor = new StreamReader(caminho);
-
-            var arquivoVazio = true;
-            var versao = "";
-            var formatoEncontrado = false;
-            var nos = new Dictionary<int, DataPoint>();
-            var elementos = new List<int[]>();
-
-            while (LerLinhaNaoVazia(leitor) is { } linha)
-            {
-                arquivoVazio = false;
-
-                if (linha == "$MeshFormat")
-                {
-                    formatoEncontrado = true;
-                    var linhaFormato = LerLinhaNaoVazia(leitor);
-                    if (linhaFormato is null)
-                        return Result<MalhaMsh>.Fail("Seção $MeshFormat incompleta.");
-
-                    // null no Split indica qualquer espaço em branco (espaço, tabulação etc.).
-                    var campos = linhaFormato.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-                    if (campos.Length < 3)
-                        return Result<MalhaMsh>.Fail("Cabeçalho $MeshFormat inválido.");
-
-                    versao = campos[0];
-                    // CultureInfo.InvariantCulture garante ponto decimal mesmo no Windows em português.
-                    var tipo = int.Parse(campos[1], CultureInfo.InvariantCulture);
-
-                    if (tipo != 0)
-                        return Result<MalhaMsh>.Fail(
-                            "Formato binário não suportado. Exporte a malha em formato texto (ASCII).");
-
-                    if (versao != "2.2" && versao != "4.1")
-                        return Result<MalhaMsh>.Fail($"Versão '{versao}' não suportada. Use Gmsh 2.2 ou 4.1.");
-
-                    var fimFormato = LerLinhaNaoVazia(leitor);
-                    if (fimFormato != "$EndMeshFormat")
-                        return Result<MalhaMsh>.Fail("Seção $MeshFormat incompleta (sem $EndMeshFormat).");
-                }
-                else if (linha == "$Nodes")
-                {
-                    if (!formatoEncontrado)
-                        return Result<MalhaMsh>.Fail("A seção $MeshFormat deve aparecer antes de $Nodes.");
-
-                    if (versao == "2.2")
-                        LerNos2(leitor, nos);
-                    else
-                        LerNos4(leitor, nos);
-                }
-                else if (linha == "$Elements")
-                {
-                    if (!formatoEncontrado)
-                        return Result<MalhaMsh>.Fail("A seção $MeshFormat deve aparecer antes de $Elements.");
-
-                    if (versao == "2.2")
-                        LerElementos2(leitor, elementos);
-                    else
-                        LerElementos4(leitor, elementos);
-                }
-                else if (linha.StartsWith('$') && !linha.StartsWith("$End", StringComparison.Ordinal))
-                {
-                    // Seções que este leitor não usa (ex.: $PhysicalNames, $Entities) são puladas até o $End correspondente.
-                    var fimSecao = "$End" + linha.Substring(1);
-                    string? linhaSecao;
-                    do
-                    {
-                        linhaSecao = LerLinhaNaoVazia(leitor);
-                    } while (linhaSecao is not null && linhaSecao != fimSecao);
-
-                    if (linhaSecao is null)
-                        return Result<MalhaMsh>.Fail($"Seção {linha} cortada no meio (sem {fimSecao}).");
-                }
-                else
-                {
-                    if (!formatoEncontrado)
-                        return Result<MalhaMsh>.Fail("Arquivo inválido: seção $MeshFormat não encontrada.");
-
-                    return Result<MalhaMsh>.Fail("Arquivo .msh com estrutura inválida fora de seção.");
-                }
-            }
-
-            if (arquivoVazio)
-                return Result<MalhaMsh>.Fail("O arquivo .msh está vazio.");
-
-            if (!formatoEncontrado)
-                return Result<MalhaMsh>.Fail("Seção $MeshFormat não encontrada no arquivo.");
-
-            if (nos.Count == 0)
-                return Result<MalhaMsh>.Fail("A malha não possui nós.");
-
-            if (elementos.Count == 0)
-                return Result<MalhaMsh>.Fail(
-                    "A malha não possui elementos de triângulo (tipo 2) ou quadrilátero (tipo 3).");
-
-            // Garante que nenhum elemento tente desenhar um nó que não foi declarado em $Nodes.
-            for (var e = 0; e < elementos.Count; e++)
-            {
-                var nosElemento = elementos[e];
-                for (var n = 0; n < nosElemento.Length; n++)
-                {
-                    if (!nos.ContainsKey(nosElemento[n]))
-                        return Result<MalhaMsh>.Fail(
-                            $"Elemento referencia o nó {nosElemento[n]}, que não existe na seção $Nodes.");
-                }
-            }
-
-            return Result<MalhaMsh>.Ok(new MalhaMsh(nos, elementos));
+            return Result<MalhaMsh>.Ok(LerMalha(leitor));
         }
-        catch (IOException ex)
+        catch (InvalidDataException erro)
         {
-            return Result<MalhaMsh>.Fail($"Erro ao ler o arquivo: {ex.Message}");
+            return Result<MalhaMsh>.Fail(erro.Message);
         }
-        catch (UnauthorizedAccessException)
+        catch (FormatException)
         {
-            return Result<MalhaMsh>.Fail("Sem permissão para acessar o arquivo selecionado.");
-        }
-        catch (FormatException ex)
-        {
-            return Result<MalhaMsh>.Fail($"Formato inválido no arquivo .msh: {ex.Message}");
+            return Result<MalhaMsh>.Fail("O arquivo .msh contém um número em formato inválido.");
         }
         catch (OverflowException)
         {
             return Result<MalhaMsh>.Fail("O arquivo .msh contém um número grande demais para ser processado.");
         }
-        catch (IndexOutOfRangeException)
+        catch (IOException erro)
         {
-            return Result<MalhaMsh>.Fail("Arquivo .msh incompleto ou com linha faltando campos.");
+            return Result<MalhaMsh>.Fail($"Erro ao ler o arquivo: {erro.Message}");
         }
-        catch (ArgumentOutOfRangeException)
+        catch (UnauthorizedAccessException)
         {
-            return Result<MalhaMsh>.Fail("Arquivo .msh cortado no meio antes do fim da seção.");
+            return Result<MalhaMsh>.Fail("Sem permissão para acessar o arquivo selecionado.");
         }
-        catch (ArgumentException ex)
+        catch (ArgumentException)
         {
-            return Result<MalhaMsh>.Fail($"Dados inválidos no arquivo .msh: {ex.Message}");
+            return Result<MalhaMsh>.Fail("Caminho de arquivo inválido.");
         }
     }
 
-    /// <summary>
-    ///     Transforma a malha lida em um modelo gráfico 2D do OxyPlot desenhando cada aresta apenas uma vez.
-    /// </summary>
-    /// <param name="malha">Malha validada contendo nós e elementos.</param>
-    /// <param name="titulo">Nome do arquivo exibido no título do gráfico.</param>
-    /// <returns>Instância de <see cref="PlotModel" /> pronta para ser exibida no <c>PlotView</c>.</returns>
+    // Recebe a malha já validada e o título do gráfico; devolve o PlotModel pronto para o OxyPlot.
+    // Lança ArgumentNullException se "malha" for nulo.
     public static PlotModel CriarModelo(MalhaMsh malha, string titulo)
     {
         ArgumentNullException.ThrowIfNull(malha);
 
-        // Tupla (int, int) guarda pares de ids de nós; HashSet evita guardar a mesma aresta duas vezes.
+        // Coleta cada aresta uma única vez.
+        // HashSet é um conjunto sem repetição; (int, int) é uma tupla (par de inteiros).
         var arestas = new HashSet<(int, int)>();
-
-        for (var e = 0; e < malha.Elementos.Count; e++)
-        {
-            var elemento = malha.Elementos[e];
-            var qtdNos = elemento.Length;
-
-            for (var i = 0; i < qtdNos; i++)
+        foreach (var elemento in malha.Elementos)
+            for (var indice = 0; indice < elemento.Length; indice++)
             {
-                var a = elemento[i];
-                // O operador % (resto da divisão) faz o último nó do elemento ligar de volta ao índice 0.
-                var b = elemento[(i + 1) % qtdNos];
-
-                // Normaliza para (menor, maior) para que a aresta A-B e a B-A sejam tratadas como a mesma.
-                var aresta = a < b ? (a, b) : (b, a);
-                arestas.Add(aresta);
+                var noA = elemento[indice];
+                // O operador % (resto da divisão) liga o último nó de volta ao primeiro, fechando o contorno.
+                var noB = elemento[(indice + 1) % elemento.Length];
+                arestas.Add(noA < noB ? (noA, noB) : (noB, noA));
             }
-        }
 
+        // Monta a série com cada aresta seguida de DataPoint.Undefined para não ligar uma aresta na próxima.
         var serie = new LineSeries
         {
             Color = OxyColors.SteelBlue,
-            StrokeThickness = 1.5
+            StrokeThickness = 1,
+            EdgeRenderingMode = EdgeRenderingMode.PreferGeometricAccuracy,
+            Points =
+            {
+                Capacity = arestas.Count * 3
+            }
         };
-
-        // Reserva o espaço exato na lista (3 pontos por aresta) para evitar realocações repetidas na memória.
-        serie.Points.Capacity = arestas.Count * 3;
-
-        foreach (var (a, b) in arestas)
+        foreach (var (noA, noB) in arestas)
         {
-            serie.Points.Add(malha.Nos[a]);
-            serie.Points.Add(malha.Nos[b]);
-            // DataPoint.Undefined interrompe a linha para não conectar o fim de uma aresta ao início da próxima.
+            serie.Points.Add(malha.Nos[noA]);
+            serie.Points.Add(malha.Nos[noB]);
             serie.Points.Add(DataPoint.Undefined);
         }
 
+        // Cria o modelo cartesiano (proporção 1:1) com eixos X e Y com 5% de folga nas bordas.
         var modelo = new PlotModel
         {
             Title = $"{titulo} ({malha.Nos.Count} nós, {malha.Elementos.Count} elementos)",
-            // Cartesian mantém a mesma escala visual nos eixos x e y para não distorcer a peça.
             PlotType = PlotType.Cartesian
         };
-
         modelo.Axes.Add(new LinearAxis
-        {
-            Position = AxisPosition.Bottom,
-            Title = "x",
-            MinimumPadding = 0.05,
-            MaximumPadding = 0.05
-        });
-
+            { Position = AxisPosition.Bottom, Title = "x", MinimumPadding = 0.05, MaximumPadding = 0.05 });
         modelo.Axes.Add(new LinearAxis
-        {
-            Position = AxisPosition.Left,
-            Title = "y",
-            MinimumPadding = 0.05,
-            MaximumPadding = 0.05
-        });
-
+            { Position = AxisPosition.Left, Title = "y", MinimumPadding = 0.05, MaximumPadding = 0.05 });
         modelo.Series.Add(serie);
         return modelo;
     }
 
-    /// <summary>
-    ///     Lê a próxima linha não vazia do arquivo, já sem espaços nas pontas, ou devolve <c>null</c> no fim do arquivo.
-    /// </summary>
-    private static string? LerLinhaNaoVazia(StreamReader leitor)
+    // Lê todas as seções do StreamReader em fluxo e devolve a malha pronta.
+    // Falha com InvalidDataException se faltar formato, nós, elementos ou referência válida.
+    private static MalhaMsh LerMalha(StreamReader leitor)
     {
-        while (leitor.ReadLine() is { } linhaBruta)
+        // "string?" significa que a variável pode ser null; "is null" equivale a "== null".
+        var linha = LerLinha(leitor);
+        if (linha is null)
+            throw new InvalidDataException("O arquivo .msh está vazio.");
+
+        string? versao = null;
+        var nos = new Dictionary<int, DataPoint>();
+        var elementos = new List<int[]>();
+
+        // Percorre cada seção até o fim do arquivo ("is not null" equivale a "!= null").
+        while (linha is not null)
         {
-            var linha = linhaBruta.Trim();
-            if (linha.Length > 0)
-                return linha;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    ///     Devolve a próxima linha não vazia sem espaços nas pontas, ou lança <see cref="FormatException" /> se o arquivo acabar.
-    /// </summary>
-    private static string Proxima(StreamReader leitor)
-    {
-        return LerLinhaNaoVazia(leitor)
-               ?? throw new FormatException("Arquivo .msh cortado no meio antes do fim da seção.");
-    }
-
-    /// <summary>
-    ///     Lê os nós da seção <c>$Nodes</c> no formato Gmsh 2.2 (um nó por linha: id x y z).
-    /// </summary>
-    private static void LerNos2(StreamReader leitor, Dictionary<int, DataPoint> nos)
-    {
-        var qtdNos = int.Parse(Proxima(leitor), CultureInfo.InvariantCulture);
-        if (qtdNos < 0)
-            throw new FormatException("Quantidade de nós negativa na seção $Nodes.");
-
-        for (var n = 0; n < qtdNos; n++)
-        {
-            var campos = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (campos.Length < 4)
-                throw new FormatException("Linha de nó inválida na versão 2.2.");
-
-            var id = int.Parse(campos[0], CultureInfo.InvariantCulture);
-            var x = double.Parse(campos[1], CultureInfo.InvariantCulture);
-            var y = double.Parse(campos[2], CultureInfo.InvariantCulture);
-            // A coordenada z (campos[3]) é ignorada porque a visualização é 2D.
-
-            if (!double.IsFinite(x) || !double.IsFinite(y))
-                throw new FormatException("Coordenada numérica inválida em $Nodes.");
-
-            nos.Add(id, new DataPoint(x, y));
-        }
-
-        if (Proxima(leitor) != "$EndNodes")
-            throw new FormatException("Seção $Nodes não termina com $EndNodes.");
-    }
-
-    /// <summary>
-    ///     Lê os elementos da seção <c>$Elements</c> no formato Gmsh 2.2, mantendo apenas triângulos e quadriláteros.
-    /// </summary>
-    private static void LerElementos2(StreamReader leitor, List<int[]> elementos)
-    {
-        var qtdElementos = int.Parse(Proxima(leitor), CultureInfo.InvariantCulture);
-        if (qtdElementos < 0)
-            throw new FormatException("Quantidade de elementos negativa na seção $Elements.");
-
-        for (var e = 0; e < qtdElementos; e++)
-        {
-            var campos = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (campos.Length < 3)
-                throw new FormatException("Linha de elemento inválida na versão 2.2.");
-
-            var tipo = int.Parse(campos[1], CultureInfo.InvariantCulture);
-            var qtdTags = int.Parse(campos[2], CultureInfo.InvariantCulture);
-            if (qtdTags < 0)
-                throw new FormatException("Quantidade de tags negativa em elemento.");
-
-            // Os ids dos nós começam logo após id (0), tipo (1), qtdTags (2) e todas as tags.
-            var inicioNos = 3 + qtdTags;
-            if (tipo == 2 || tipo == 3)
+            switch (linha)
             {
-                var qtdNosElemento = tipo == 2 ? 3 : 4;
-                if (campos.Length < inicioNos + qtdNosElemento)
-                    throw new FormatException("Elemento sem todos os nós esperados.");
-
-                var nosElemento = new int[qtdNosElemento];
-                for (var k = 0; k < qtdNosElemento; k++)
-                    nosElemento[k] = int.Parse(campos[inicioNos + k], CultureInfo.InvariantCulture);
-
-                elementos.Add(nosElemento);
-            }
-        }
-
-        if (Proxima(leitor) != "$EndElements")
-            throw new FormatException("Seção $Elements não termina com $EndElements.");
-    }
-
-    /// <summary>
-    ///     Lê os nós da seção <c>$Nodes</c> no formato Gmsh 4.1 (agrupados em blocos).
-    /// </summary>
-    private static void LerNos4(StreamReader leitor, Dictionary<int, DataPoint> nos)
-    {
-        var cabecalho = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (cabecalho.Length < 4)
-            throw new FormatException("Cabeçalho $Nodes inválido na versão 4.1.");
-
-        var qtdBlocos = int.Parse(cabecalho[0], CultureInfo.InvariantCulture);
-        if (qtdBlocos < 0)
-            throw new FormatException("Quantidade de blocos negativa na seção $Nodes.");
-
-        for (var b = 0; b < qtdBlocos; b++)
-        {
-            var bloco = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (bloco.Length < 4)
-                throw new FormatException("Cabeçalho de bloco inválido em $Nodes (4.1).");
-
-            var qtdNoBloco = int.Parse(bloco[3], CultureInfo.InvariantCulture);
-            if (qtdNoBloco < 0)
-                throw new FormatException("Quantidade de nós negativa em bloco.");
-
-            // Na versão 4.1, todos os ids do bloco aparecem primeiro e só depois vêm as coordenadas.
-            // List<int> cresce sob demanda para evitar reservar memória gigante caso qtdNoBloco esteja corrompido.
-            var ids = new List<int>();
-            for (var n = 0; n < qtdNoBloco; n++)
-                ids.Add(int.Parse(Proxima(leitor), CultureInfo.InvariantCulture));
-
-            for (var n = 0; n < qtdNoBloco; n++)
-            {
-                var coords = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-                if (coords.Length < 3)
-                    throw new FormatException("Linha de coordenadas inválida em $Nodes (4.1).");
-
-                var x = double.Parse(coords[0], CultureInfo.InvariantCulture);
-                var y = double.Parse(coords[1], CultureInfo.InvariantCulture);
-                // A coordenada z (coords[2]) é ignorada porque a visualização é 2D.
-
-                if (!double.IsFinite(x) || !double.IsFinite(y))
-                    throw new FormatException("Coordenada numérica inválida em $Nodes (4.1).");
-
-                nos.Add(ids[n], new DataPoint(x, y));
-            }
-        }
-
-        if (Proxima(leitor) != "$EndNodes")
-            throw new FormatException("Seção $Nodes não termina com $EndNodes.");
-    }
-
-    /// <summary>
-    ///     Lê os elementos da seção <c>$Elements</c> no formato Gmsh 4.1 (blocos cujo tipo vem no cabeçalho).
-    /// </summary>
-    private static void LerElementos4(StreamReader leitor, List<int[]> elementos)
-    {
-        var cabecalho = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (cabecalho.Length < 4)
-            throw new FormatException("Cabeçalho $Elements inválido na versão 4.1.");
-
-        var qtdBlocos = int.Parse(cabecalho[0], CultureInfo.InvariantCulture);
-        if (qtdBlocos < 0)
-            throw new FormatException("Quantidade de blocos negativa na seção $Elements.");
-
-        for (var b = 0; b < qtdBlocos; b++)
-        {
-            var bloco = Proxima(leitor).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (bloco.Length < 4)
-                throw new FormatException("Cabeçalho de bloco inválido em $Elements (4.1).");
-
-            var tipo = int.Parse(bloco[2], CultureInfo.InvariantCulture);
-            var qtdNoBloco = int.Parse(bloco[3], CultureInfo.InvariantCulture);
-            if (qtdNoBloco < 0)
-                throw new FormatException("Quantidade de elementos negativa em bloco.");
-
-            for (var e = 0; e < qtdNoBloco; e++)
-            {
-                var linhaElemento = Proxima(leitor);
-                if (tipo == 2 || tipo == 3)
+                case "$MeshFormat":
+                    versao = LerFormato(leitor);
+                    break;
+                case "$Nodes":
+                case "$Elements":
                 {
-                    var campos = linhaElemento.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-                    var qtdNosElemento = tipo == 2 ? 3 : 4;
+                    if (versao is null)
+                        throw new InvalidDataException("A seção $MeshFormat deve aparecer antes de $Nodes e $Elements.");
 
-                    // Na 4.1, campos[0] é o id do elemento e os nós vêm logo em seguida.
-                    if (campos.Length < 1 + qtdNosElemento)
-                        throw new FormatException("Elemento sem todos os nós esperados (4.1).");
+                    if (linha == "$Nodes")
+                        LerNos(leitor, versao, nos);
+                    else
+                        LerElementos(leitor, versao, elementos);
+                    break;
+                }
+                default:
+                {
+                    if (linha.StartsWith('$') && !linha.StartsWith("$End", StringComparison.Ordinal))
+                    {
+                        PularSecao(leitor, linha);
+                    }
+                    else
+                    {
+                        var mensagem = versao is null
+                            ? "Seção $MeshFormat não encontrada no arquivo."
+                            : "Arquivo .msh com estrutura inválida fora de seção.";
+                        throw new InvalidDataException(mensagem);
+                    }
 
-                    var nosElemento = new int[qtdNosElemento];
-                    for (var k = 0; k < qtdNosElemento; k++)
-                        nosElemento[k] = int.Parse(campos[1 + k], CultureInfo.InvariantCulture);
+                    break;
+                }
+            }
 
-                    elementos.Add(nosElemento);
+            linha = LerLinha(leitor);
+        }
+
+        // Valida a completude da malha após ler todo o arquivo.
+        if (versao is null)
+            throw new InvalidDataException("Seção $MeshFormat não encontrada no arquivo.");
+        if (nos.Count == 0)
+            throw new InvalidDataException("A malha não possui nós.");
+        if (elementos.Count == 0)
+            throw new InvalidDataException("A malha não possui triângulos (tipo 2) nem quadriláteros (tipo 3).");
+
+        // Garante que todos os ids citados nos elementos existem no dicionário de nós.
+        foreach (var idNo in from elemento in elementos from idNo in elemento where !nos.ContainsKey(idNo) select idNo)
+            throw new InvalidDataException($"Elemento referencia o nó {idNo}, que não existe na seção $Nodes.");
+
+        return new MalhaMsh(nos, elementos);
+    }
+
+    // Lê a seção $MeshFormat e devolve a versão ("2.2" ou "4.1").
+    // Falha se o arquivo for binário, de outra versão ou se a seção estiver cortada.
+    private static string LerFormato(StreamReader leitor)
+    {
+        // 2.2 0 8 -> versão, tipo (0 = texto, 1 = binário), tamanho do número em bytes
+        var campos = LerCampos(leitor, 3);
+        if (int.Parse(campos[1], CultureInfo.InvariantCulture) != 0)
+            throw new InvalidDataException("Formato binário não suportado. Exporte a malha em texto (ASCII).");
+
+        var versao = campos[0];
+        if (versao != "2.2" && versao != "4.1")
+            throw new InvalidDataException($"Versão '{versao}' não suportada. Use Gmsh 2.2 ou 4.1.");
+
+        return LerLinha(leitor) != "$EndMeshFormat" ? throw new InvalidDataException("Seção $MeshFormat não termina com $EndMeshFormat.") : versao;
+    }
+
+    // Lê a seção $Nodes (versão 2.2 ou 4.1) e preenche o dicionário de nós.
+    // Falha se houver linha incompleta, coordenada inválida, id duplicado ou falta de $EndNodes.
+    private static void LerNos(StreamReader leitor, string versao, Dictionary<int, DataPoint> nos)
+    {
+        if (versao == "2.2")
+        {
+            // Na 2.2, a primeira linha traz a quantidade de nós; depois vem um nó por linha.
+            var quantidade = int.Parse(LerCampos(leitor, 1)[0], CultureInfo.InvariantCulture);
+            for (var indice = 0; indice < quantidade; indice++)
+            {
+                // 1 0.0 0.0 0.0 -> id x y z (z é ignorado no desenho 2D)
+                var campos = LerCampos(leitor, 4);
+                AdicionarNo(nos, int.Parse(campos[0], CultureInfo.InvariantCulture), campos[1], campos[2]);
+            }
+        }
+        else
+        {
+            // Na 4.1, a primeira linha traz: qtdBlocos totalNos idMin idMax.
+            var quantidadeBlocos = int.Parse(LerCampos(leitor, 4)[0], CultureInfo.InvariantCulture);
+            for (var bloco = 0; bloco < quantidadeBlocos; bloco++)
+            {
+                // Cabeçalho do bloco: dimensao entidade parametrico qtdNoBloco
+                var quantidadeNoBloco = int.Parse(LerCampos(leitor, 4)[3], CultureInfo.InvariantCulture);
+
+                // Primeiro vêm todos os ids do bloco (um por linha) e depois todas as coordenadas.
+                var ids = new List<int>();
+                for (var indice = 0; indice < quantidadeNoBloco; indice++)
+                    ids.Add(int.Parse(LerCampos(leitor, 1)[0], CultureInfo.InvariantCulture));
+
+                for (var indice = 0; indice < quantidadeNoBloco; indice++)
+                {
+                    // 0.0 0.0 0.0 -> x y z
+                    var coordenadas = LerCampos(leitor, 3);
+                    AdicionarNo(nos, ids[indice], coordenadas[0], coordenadas[1]);
                 }
             }
         }
 
-        if (Proxima(leitor) != "$EndElements")
-            throw new FormatException("Seção $Elements não termina com $EndElements.");
+        if (LerLinha(leitor) != "$EndNodes")
+            throw new InvalidDataException("Seção $Nodes não termina com $EndNodes.");
+    }
+
+    // Lê a seção $Elements (versão 2.2 ou 4.1) e guarda só triângulos (tipo 2) e quadriláteros (tipo 3).
+    // Falha se houver tags negativas, linha incompleta ou falta de $EndElements.
+    private static void LerElementos(StreamReader leitor, string versao, List<int[]> elementos)
+    {
+        if (versao == "2.2")
+        {
+            // Na 2.2, a primeira linha traz a quantidade de elementos.
+            var quantidade = int.Parse(LerCampos(leitor, 1)[0], CultureInfo.InvariantCulture);
+            for (var indice = 0; indice < quantidade; indice++)
+            {
+                // 1 2 2 0 1 1 2 3 -> id tipo qtdTags tag1 ... no1 no2 ...
+                var campos = LerCampos(leitor, 3);
+                var tipo = int.Parse(campos[1], CultureInfo.InvariantCulture);
+                var quantidadeTags = int.Parse(campos[2], CultureInfo.InvariantCulture);
+                if (quantidadeTags < 0 || quantidadeTags > campos.Length)
+                    throw new InvalidDataException("Quantidade de tags inválida em elemento.");
+
+                AdicionarElemento(elementos, campos, tipo, 3 + quantidadeTags);
+            }
+        }
+        else
+        {
+            // Na 4.1, a primeira linha traz: qtdBlocos totalElementos idMin idMax.
+            var quantidadeBlocos = int.Parse(LerCampos(leitor, 4)[0], CultureInfo.InvariantCulture);
+            for (var bloco = 0; bloco < quantidadeBlocos; bloco++)
+            {
+                // Cabeçalho do bloco: dimensao entidade tipo qtdNoBloco
+                var cabecalhoBloco = LerCampos(leitor, 4);
+                var tipo = int.Parse(cabecalhoBloco[2], CultureInfo.InvariantCulture);
+                var quantidadeNoBloco = int.Parse(cabecalhoBloco[3], CultureInfo.InvariantCulture);
+
+                for (var indice = 0; indice < quantidadeNoBloco; indice++)
+                {
+                    // 1 1 2 3 -> id no1 no2 ... (consome mesmo linhas de tipos ignorados)
+                    var campos = LerCampos(leitor, 1);
+                    AdicionarElemento(elementos, campos, tipo, 1);
+                }
+            }
+        }
+
+        if (LerLinha(leitor) != "$EndElements")
+            throw new InvalidDataException("Seção $Elements não termina com $EndElements.");
+    }
+
+    // Avança a leitura ignorando todas as linhas até o fechamento "$End..." da seção atual.
+    // Falha com InvalidDataException se o arquivo acabar antes do fechamento.
+    private static void PularSecao(StreamReader leitor, string abertura)
+    {
+        var fechamento = "$End" + abertura.Substring(1);
+        string? linha;
+
+        do
+        {
+            linha = LerLinha(leitor);
+        } while (linha is not null && linha != fechamento);
+
+        if (linha is null)
+            throw new InvalidDataException($"Seção {abertura} cortada no meio (sem {fechamento}).");
+    }
+
+    // Devolve a próxima linha não vazia sem espaços nas pontas, ou null ao fim do arquivo.
+    private static string? LerLinha(StreamReader leitor)
+    {
+        while (true)
+        {
+            var linhaBruta = leitor.ReadLine();
+            if (linhaBruta is null)
+                return null;
+
+            var linha = linhaBruta.Trim();
+            if (linha.Length > 0)
+                return linha;
+        }
+    }
+
+    // Lê a próxima linha não vazia, separa por espaços e garante o mínimo de colunas esperado.
+    // Falha com InvalidDataException se a seção acabar antes da hora ou tiver colunas faltando.
+    private static string[] LerCampos(StreamReader leitor, int minimoColunas)
+    {
+        // "??" devolve o valor da direita quando LerLinha retorna null.
+        var linha = LerLinha(leitor)
+                    ?? throw new InvalidDataException("Arquivo .msh cortado no meio antes do fim da seção.");
+        var campos = linha.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return campos.Length < minimoColunas ? throw new InvalidDataException("Linha incompleta no arquivo .msh.") : campos;
+    }
+
+    // Converte as coordenadas x e y com ponto decimal e adiciona o nó ao dicionário.
+    // Falha com InvalidDataException se o valor não for finito ou se o id já existir.
+    private static void AdicionarNo(Dictionary<int, DataPoint> nos, int id, string xTexto, string yTexto)
+    {
+        // InvariantCulture força ponto decimal (1.5), independente do idioma do Windows.
+        var x = double.Parse(xTexto, CultureInfo.InvariantCulture);
+        var y = double.Parse(yTexto, CultureInfo.InvariantCulture);
+
+        if (!double.IsFinite(x) || !double.IsFinite(y))
+            throw new InvalidDataException("Coordenada numérica inválida em $Nodes.");
+
+        if (!nos.TryAdd(id, new DataPoint(x, y)))
+            throw new InvalidDataException($"Id de nó duplicado em $Nodes: {id}.");
+    }
+
+    // Se o tipo for triângulo (2) ou quadrilátero (3), lê os ids dos nós e guarda o elemento.
+    // Outros tipos são ignorados; falha se faltarem ids de nós na linha.
+    private static void AdicionarElemento(List<int[]> elementos, string[] campos, int tipo, int inicio)
+    {
+        var quantidadeNos = 0;
+        switch (tipo)
+        {
+            case TipoTriangulo:
+                quantidadeNos = 3;
+                break;
+            case TipoQuadrilatero:
+                quantidadeNos = 4;
+                break;
+            default:
+                return;
+        }
+
+        if (campos.Length < inicio + quantidadeNos)
+            throw new InvalidDataException("Elemento sem todos os nós esperados.");
+
+        var ids = new int[quantidadeNos];
+        for (var indice = 0; indice < quantidadeNos; indice++)
+            ids[indice] = int.Parse(campos[inicio + indice], CultureInfo.InvariantCulture);
+
+        elementos.Add(ids);
     }
 }
