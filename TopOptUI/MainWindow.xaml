@@ -405,8 +405,21 @@
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <Button x:Name="BtnGerarMalhaArquivo" Grid.Row="1" Content="Gerar Malha" Margin="0,16,0,0"
-                                    Style="{StaticResource BotaoGerarMalhaStyle}" Click="BtnGerarMalhaArquivo_Click" />
+                            <Grid Grid.Row="1" Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Button x:Name="BtnGerarMalhaArquivo" Grid.Column="0" Content="Gerar Malha"
+                                        Style="{StaticResource BotaoGerarMalhaStyle}"
+                                        Click="BtnGerarMalhaArquivo_Click" />
+                                <Button x:Name="BtnLimparMalha" Grid.Column="2" Content="Limpar malha"
+                                        IsEnabled="False"
+                                        Style="{StaticResource BotaoGerarMalhaStyle}"
+                                        Click="BtnLimparMalha_Click" />
+                            </Grid>
                         </Grid>
                     </TabItem>
                 </TabControl>
