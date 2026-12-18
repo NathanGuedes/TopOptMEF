@@ -99,12 +99,18 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Painel lateral plano com duas abas -->
+            <!-- Painel lateral plano com duas abas e barra discreta de Desfazer compartilhada -->
             <Border Grid.Column="0" Background="{DynamicResource SurfaceAlt}" BorderBrush="{DynamicResource Border}"
                     BorderThickness="0,0,1,0">
-                <TabControl x:Name="AbasLaterais"
-                            Style="{StaticResource AbaLateralControlStyle}"
-                            SelectionChanged="AbasLaterais_SelectionChanged">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TabControl x:Name="AbasLaterais" Grid.Row="0"
+                                Style="{StaticResource AbaLateralControlStyle}"
+                                SelectionChanged="AbasLaterais_SelectionChanged">
                     <!-- Aba 1: Geração por Parâmetros de Execução -->
                     <TabItem x:Name="TabParametros" Header="Parâmetros de Execução"
                              ToolTip="Parâmetros de malha retangular (Ctrl+1)"
@@ -283,21 +289,6 @@
                                                Foreground="{DynamicResource TextSecondary}"
                                                TextAlignment="Center" TextWrapping="Wrap" />
 
-                                    <!-- Desfazer em texto simples cinza, sem caixa amarela -->
-                                    <DockPanel x:Name="BannerDesfazer" Margin="0,10,0,0" LastChildFill="True"
-                                               Visibility="Collapsed">
-                                        <Button x:Name="BtnDesfazer" DockPanel.Dock="Right" TabIndex="23"
-                                                Margin="8,0,0,0"
-                                                ToolTip="Desfazer (Ctrl+Z)"
-                                                Style="{StaticResource BotaoCompactoStyle}"
-                                                Click="BtnDesfazer_Click"
-                                                Content="Desfazer" />
-                                        <TextBlock x:Name="TxtMensagemDesfazer" VerticalAlignment="Center"
-                                                   FontSize="{StaticResource FonteSecundaria}"
-                                                   Foreground="{DynamicResource TextSecondary}"
-                                                   TextWrapping="Wrap" />
-                                    </DockPanel>
-
                                     <Border x:Name="BannerFeedbackSelecao" Margin="0,10,0,0" Padding="8,6"
                                             CornerRadius="4" BorderThickness="1" Visibility="Collapsed">
                                         <TextBlock x:Name="TxtFeedbackSelecao"
@@ -343,7 +334,29 @@
                             </Grid>
                         </Grid>
                     </TabItem>
-                </TabControl>
+                    </TabControl>
+
+                    <!-- Barra compartilhada de Desfazer visível em ambas as abas -->
+                    <Border x:Name="BannerDesfazer" Grid.Row="1"
+                            Background="{DynamicResource SurfaceSubtle}"
+                            BorderBrush="{DynamicResource BorderSubtle}"
+                            BorderThickness="0,1,0,0"
+                            Padding="18,8"
+                            Visibility="Collapsed">
+                        <DockPanel LastChildFill="True">
+                            <Button x:Name="BtnDesfazer" DockPanel.Dock="Right" TabIndex="26"
+                                    Margin="8,0,0,0"
+                                    ToolTip="Desfazer (Ctrl+Z)"
+                                    Style="{StaticResource BotaoCompactoStyle}"
+                                    Click="BtnDesfazer_Click"
+                                    Content="Desfazer" />
+                            <TextBlock x:Name="TxtMensagemDesfazer" VerticalAlignment="Center"
+                                       FontSize="{StaticResource FonteSecundaria}"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       TextWrapping="Wrap" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
             </Border>
 
             <!-- Divisor redimensionável (sem tooltip explicativo; apenas cursor SizeWE) -->

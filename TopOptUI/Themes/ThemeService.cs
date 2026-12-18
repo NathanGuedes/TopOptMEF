@@ -32,8 +32,10 @@ public static class ThemeService
 {
     private const string CaminhoRegistroPersonalize = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
     private const string ChaveAppsUseLightTheme = "AppsUseLightTheme";
-    private const string UriClaro = "Themes/Light.xaml";
-    private const string UriEscuro = "Themes/Dark.xaml";
+    private const string SufixoClaro = "Themes/Light.xaml";
+    private const string SufixoEscuro = "Themes/Dark.xaml";
+    private const string UriClaro = $"pack://application:,,,/TopOptUI;component/{SufixoClaro}";
+    private const string UriEscuro = $"pack://application:,,,/TopOptUI;component/{SufixoEscuro}";
     private const long TamanhoMaximoConfigBytes = 64 * 1024;
     private static readonly JsonSerializerOptions OpcoesJson = new() { WriteIndented = true };
 
@@ -236,7 +238,7 @@ public static class ThemeService
             var merged = app.Resources.MergedDictionaries;
             var novo = new ResourceDictionary
             {
-                Source = new Uri(usarEscuro ? UriEscuro : UriClaro, UriKind.Relative)
+                Source = new Uri(usarEscuro ? UriEscuro : UriClaro, UriKind.Absolute)
             };
 
             var indiceExistente = EncontrarIndiceDicionarioTema(merged);
@@ -338,8 +340,8 @@ public static class ThemeService
 
             var origem = dic.Source?.OriginalString;
             if (origem is not null &&
-                (origem.EndsWith(UriClaro, StringComparison.OrdinalIgnoreCase) ||
-                 origem.EndsWith(UriEscuro, StringComparison.OrdinalIgnoreCase)))
+                (origem.EndsWith(SufixoClaro, StringComparison.OrdinalIgnoreCase) ||
+                 origem.EndsWith(SufixoEscuro, StringComparison.OrdinalIgnoreCase)))
                 return i;
         }
 
