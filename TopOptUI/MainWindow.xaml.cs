@@ -20,17 +20,6 @@ public partial class MainWindow : Window
     private const string LyPadrao = "1,0";
     private const double RaioSelecaoNoPx = 10.0;
 
-    // Constantes de tema sincronizadas com MainWindow.xaml
-    private static readonly Brush VerdeFoco = CriarBrush("#1E5631");
-    private static readonly Brush SucessoTexto = CriarBrush("#1E5631");
-    private static readonly Brush SucessoFundo = CriarBrush("#F0F7F2");
-    private static readonly Brush SucessoBorda = CriarBrush("#B5D6BE");
-    private static readonly Brush ErroTexto = CriarBrush("#B91C1C");
-    private static readonly Brush ErroFundo = CriarBrush("#FEF2F2");
-    private static readonly Brush ErroBorda = CriarBrush("#E5A4A4");
-    private static readonly Brush BordaSutil = CriarBrush("#D5DBE1");
-    private static readonly Brush FundoDrop = CriarBrush("#FAFBFD");
-
     // Temporizadores por elemento de aviso e para expiração da barra de status (~4 s -> "Pronto").
     private readonly Dictionary<UIElement, DispatcherTimer> _temporizadoresAviso = new();
     private readonly DispatcherTimer _temporizadorStatusGlobal;
@@ -872,7 +861,7 @@ public partial class MainWindow : Window
 
     private void PlotView_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        CardGrafico.BorderBrush = VerdeFoco;
+        CardGrafico.SetResourceReference(Border.BorderBrushProperty, "FieldFocusBorder");
     }
 
     private void PlotView_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
@@ -1267,9 +1256,7 @@ public partial class MainWindow : Window
     {
         PararTemporizadorAviso(BannerFeedbackSelecao);
 
-        BannerFeedbackSelecao.Background = sucesso ? SucessoFundo : ErroFundo;
-        BannerFeedbackSelecao.BorderBrush = sucesso ? SucessoBorda : ErroBorda;
-        TxtFeedbackSelecao.Foreground = sucesso ? SucessoTexto : ErroTexto;
+        AplicarTemaBanner(BannerFeedbackSelecao, TxtFeedbackSelecao, erro: !sucesso);
         TxtFeedbackSelecao.Text = mensagem;
         BannerFeedbackSelecao.Visibility = Visibility.Visible;
 
@@ -1295,10 +1282,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var erro = tipo == StatusTipo.Erro;
-        banner.Background = erro ? ErroFundo : SucessoFundo;
-        banner.BorderBrush = erro ? ErroBorda : SucessoBorda;
-        texto.Foreground = erro ? ErroTexto : SucessoTexto;
+        AplicarTemaBanner(banner, texto, erro: tipo == StatusTipo.Erro);
         texto.Text = mensagem;
         progress.Visibility = tipo == StatusTipo.Carregando ? Visibility.Visible : Visibility.Collapsed;
         banner.Visibility = Visibility.Visible;
@@ -1340,15 +1324,15 @@ public partial class MainWindow : Window
 
     private void AtualizarDestaqueDropZone(bool ativo)
     {
-        DropZoneArquivo.Background = ativo ? SucessoFundo : FundoDrop;
-        DropZoneArquivo.BorderBrush = ativo ? VerdeFoco : BordaSutil;
+        DropZoneArquivo.SetResourceReference(Border.BackgroundProperty, ativo ? "SuccessBackground" : "SurfaceSubtle");
+        DropZoneArquivo.SetResourceReference(Border.BorderBrushProperty, ativo ? "FieldFocusBorder" : "Border");
     }
 
-    private static Brush CriarBrush(string hex)
+    private static void AplicarTemaBanner(Border banner, TextBlock texto, bool erro)
     {
-        var brush = (Brush)new BrushConverter().ConvertFromString(hex)!;
-        brush.Freeze();
-        return brush;
+        banner.SetResourceReference(Border.BackgroundProperty, erro ? "DangerBackground" : "SuccessBackground");
+        banner.SetResourceReference(Border.BorderBrushProperty, erro ? "DangerBorder" : "SuccessBorder");
+        texto.SetResourceReference(TextBlock.ForegroundProperty, erro ? "Danger" : "Success");
     }
 
     private sealed record UndoSnapshot(
