@@ -15,7 +15,7 @@ namespace TopOptUI;
 /// </summary>
 public partial class MainWindow : Window
 {
-    internal const string FiltroDialogoArquivos =
+    private const string FiltroDialogoArquivos =
         "Malhas e parâmetros (*.msh;*.json;*.txt;*.csv)|*.msh;*.json;*.txt;*.csv|" +
         "Malha Gmsh (*.msh)|*.msh|" +
         "Parâmetros (*.json;*.txt;*.csv)|*.json;*.txt;*.csv|" +
