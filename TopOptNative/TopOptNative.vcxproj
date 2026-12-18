@@ -72,14 +72,14 @@
     <PropertyGroup Label="UserMacros"/>
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
         <TargetName>TopOptNative</TargetName>
-        <OutDir>$(SolutionDir)Build\x64\Release\net10.0-windows\</OutDir>
+        <OutDir>$(ProjectDir)..\Build\x64\Release\net10.0-windows\</OutDir>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
         <TargetName>TopOptNative</TargetName>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
         <TargetName>TopOptNative</TargetName>
-        <OutDir>$(SolutionDir)Build\x64\Debug\net10.0-windows\</OutDir>
+        <OutDir>$(ProjectDir)..\Build\x64\Debug\net10.0-windows\</OutDir>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
         <TargetName>TopOptNative</TargetName>
