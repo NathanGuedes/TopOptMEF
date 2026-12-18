@@ -90,10 +90,12 @@ public static class ThemeService
                 return AppTheme.System;
 
             var texto = prop.GetString();
-            if (!string.IsNullOrEmpty(texto) && char.IsLetter(texto[0]) &&
-                Enum.TryParse<AppTheme>(texto, ignoreCase: true, out var tema) &&
-                Enum.IsDefined(tema))
-                return tema;
+            if (string.Equals(texto, "System", StringComparison.OrdinalIgnoreCase))
+                return AppTheme.System;
+            if (string.Equals(texto, "Light", StringComparison.OrdinalIgnoreCase))
+                return AppTheme.Light;
+            if (string.Equals(texto, "Dark", StringComparison.OrdinalIgnoreCase))
+                return AppTheme.Dark;
 
             return AppTheme.System;
         }

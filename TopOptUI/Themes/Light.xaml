@@ -42,7 +42,7 @@
     <SolidColorBrush x:Key="ButtonNeutralBackground" Color="#F5F6F7" />
     <SolidColorBrush x:Key="ButtonNeutralHover" Color="#E9EDF1" />
     <SolidColorBrush x:Key="ButtonNeutralPressed" Color="#DCE2E8" />
-    <SolidColorBrush x:Key="SwitchTrackOff" Color="#8E99A4" />
+    <SolidColorBrush x:Key="SwitchTrackOff" Color="#808C98" />
     <SolidColorBrush x:Key="ProgressTrack" Color="#DDE7DF" />
     <SolidColorBrush x:Key="Disabled" Color="#9AA5B1" />
 
