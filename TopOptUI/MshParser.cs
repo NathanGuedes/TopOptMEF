@@ -95,7 +95,7 @@ public static class MshParser
 
         foreach (var elemento in elementos)
         {
-            if (elemento is null || elemento.Length < 2)
+            if (elemento.Length < 2)
                 continue;
 
             // Começa pelo último nó para fechar o contorno sem usar o operador de resto (%).
@@ -202,13 +202,9 @@ public static class MshParser
             throw new InvalidDataException("A malha não possui triângulos (tipo 2) nem quadriláteros (tipo 3).");
 
         // Garante que todos os ids citados nos elementos existem no dicionário de nós.
-        foreach (var elemento in elementos)
+        foreach (var idNo in from elemento in elementos from idNo in elemento where !nos.ContainsKey(idNo) select idNo)
         {
-            foreach (var idNo in elemento)
-            {
-                if (!nos.ContainsKey(idNo))
-                    throw new InvalidDataException($"Elemento referencia o nó {idNo}, que não existe na seção $Nodes.");
-            }
+            throw new InvalidDataException($"Elemento referencia o nó {idNo}, que não existe na seção $Nodes.");
         }
 
         return new MalhaMsh(nos, elementos);
@@ -521,9 +517,7 @@ public static class MshParser
     private static int LerContagem(ref ReadOnlySpan<char> restante)
     {
         var valor = LerInteiro(ref restante);
-        if (valor < 0)
-            throw new InvalidDataException("Contagem negativa inválida no arquivo .msh.");
-        return valor;
+        return valor < 0 ? throw new InvalidDataException("Contagem negativa inválida no arquivo .msh.") : valor;
     }
 
     private static double LerDecimalFinito(ref ReadOnlySpan<char> restante)
@@ -531,9 +525,7 @@ public static class MshParser
         // NumberStyles.Float exige ponto decimal e rejeita vírgula como separador de milhar (ex.: "1,5" não vira 15).
         var valor = double.Parse(ProximoCampoObrigatorio(ref restante), NumberStyles.Float,
             CultureInfo.InvariantCulture);
-        if (!double.IsFinite(valor))
-            throw new InvalidDataException("Coordenada numérica inválida em $Nodes.");
-        return valor;
+        return !double.IsFinite(valor) ? throw new InvalidDataException("Coordenada numérica inválida em $Nodes.") : valor;
     }
 
     private static void GarantirFimDaLinha(ReadOnlySpan<char> restante)
