@@ -193,6 +193,18 @@ internal sealed class MalhaNodeSeries : XYAxisSeries
     {
     }
 
+    protected override void UpdateMaxMin()
+    {
+        base.UpdateMaxMin();
+        if (_ids.Length == 0)
+            return;
+
+        MinX = _minX;
+        MaxX = _maxX;
+        MinY = _minY;
+        MaxY = _maxY;
+    }
+
     public override void Render(IRenderContext rc)
     {
         if (_ids.Length == 0 || XAxis is null || YAxis is null)

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Security;
@@ -330,7 +331,7 @@ public static class ThemeService
         OxyColor PlotNodeSelected,
         OxyColor PlotNodeSelectedBorder);
 
-    private static int EncontrarIndiceDicionarioTema(IList<ResourceDictionary> dicionarios)
+    private static int EncontrarIndiceDicionarioTema(Collection<ResourceDictionary> dicionarios)
     {
         for (var i = 0; i < dicionarios.Count; i++)
         {

@@ -72,4 +72,26 @@ public sealed class ThemeAndSeriesTests : IDisposable
         Assert.Throws<ArgumentOutOfRangeException>(() => serie.IndiceSelecionado = 15);
         Assert.Throws<ArgumentOutOfRangeException>(() => serie.IndiceSelecionado = -1);
     }
+
+    [Fact]
+    public void MalhaNodeSeries_ComNoIsoladoForaDosElementos_AtualizaLimitesDosEixosQuandoVisivel()
+    {
+        var nos = new Dictionary<int, DataPoint>
+        {
+            [1] = new(0, 0),
+            [2] = new(1, 0),
+            [3] = new(0, 1),
+            [99] = new(10, 20) // nó isolado fora do triângulo
+        };
+        var malha = new MalhaMsh(nos, [[1, 2, 3]]);
+        var modelo = MshParser.CriarModelo(malha, "isolado.msh");
+        var serieNos = MalhaNodeSeries.CriarDeMalhaMsh(nos);
+        serieNos.IsVisible = true;
+        modelo.Series.Add(serieNos);
+
+        ((IPlotModel)modelo).Update(true);
+
+        Assert.Equal(10.0, serieNos.MaxX);
+        Assert.Equal(20.0, serieNos.MaxY);
+    }
 }

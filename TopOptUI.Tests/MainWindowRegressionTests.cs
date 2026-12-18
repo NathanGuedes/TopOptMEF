@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -153,6 +154,36 @@ public sealed class MainWindowRegressionTests : IDisposable
         });
     }
 
+    [Fact]
+    public void BotaoCompactoStyle_AplicaPaddingReduzidoNoBorderDoTemplate()
+    {
+        WpfStaRunner.Run(() =>
+        {
+            var janela = new MainWindow();
+            try
+            {
+                janela.BtnZoomIn.ApplyTemplate();
+                var border = (System.Windows.Controls.Border)janela.BtnZoomIn.Template.FindName("Border", janela.BtnZoomIn);
+                Assert.Equal(new Thickness(8, 2, 8, 2), border.Padding);
+            }
+            finally
+            {
+                janela.Close();
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void FiltroDialogoArquivos_IncluiMshJsonTxtECsvPorPadrao()
+    {
+        Assert.Contains("*.msh", MainWindow.FiltroDialogoArquivos);
+        Assert.Contains("*.json", MainWindow.FiltroDialogoArquivos);
+        Assert.Contains("*.txt", MainWindow.FiltroDialogoArquivos);
+        Assert.Contains("*.csv", MainWindow.FiltroDialogoArquivos);
+    }
+
     private static void SelecionarArquivoInterno(MainWindow janela, string caminho)
     {
         var meta = MeshHelper.LerMetadadosArquivo(caminho);
@@ -194,16 +225,16 @@ public sealed class MainWindowRegressionTests : IDisposable
         var cols = lados + 1;
         var totalNos = cols * cols;
         sb.AppendLine("$Nodes");
-        sb.AppendLine(totalNos.ToString());
+        sb.AppendLine(totalNos.ToString(CultureInfo.InvariantCulture));
         var id = 1;
         for (var j = 0; j < cols; j++)
         for (var i = 0; i < cols; i++)
-            sb.AppendLine($"{id++} {i} {j} 0");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{id++} {i} {j} 0");
         sb.AppendLine("$EndNodes");
 
         var totalElem = lados * lados;
         sb.AppendLine("$Elements");
-        sb.AppendLine(totalElem.ToString());
+        sb.AppendLine(totalElem.ToString(CultureInfo.InvariantCulture));
         var elemId = 1;
         for (var j = 0; j < lados; j++)
         for (var i = 0; i < lados; i++)
@@ -212,7 +243,7 @@ public sealed class MainWindowRegressionTests : IDisposable
             var n2 = n1 + 1;
             var n3 = n2 + cols;
             var n4 = n1 + cols;
-            sb.AppendLine($"{elemId++} 3 0 {n1} {n2} {n3} {n4}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{elemId++} 3 0 {n1} {n2} {n3} {n4}");
         }
 
         sb.AppendLine("$EndElements");

@@ -124,6 +124,23 @@ public sealed class MshParserTests : IDisposable
         Assert.Equal(2, modelo.Axes.Count);
     }
 
+    [Fact]
+    public void CriarModelo_ComElementoNuloNaLista_IgnoraSemNullReferenceException()
+    {
+        var nos = new Dictionary<int, OxyPlot.DataPoint>
+        {
+            [1] = new(0, 0),
+            [2] = new(1, 0),
+            [3] = new(0, 1)
+        };
+        List<int[]> elementos = [null!, [1, 2, 3]];
+
+        var modelo = MshParser.CriarModelo(new MalhaMsh(nos, elementos), "teste.msh");
+
+        var serie = Assert.IsType<MalhaSegmentSeries>(Assert.Single(modelo.Series));
+        Assert.Equal(6, serie.Segmentos.Count);
+    }
+
     private string CriarArquivo(string nome, string conteudo)
     {
         var caminho = Path.Combine(_pastaTemp, nome);

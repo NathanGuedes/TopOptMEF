@@ -10,6 +10,8 @@
         <BaseOutputPath>$(MSBuildThisFileDirectory)..\Build\</BaseOutputPath>
         <Platforms>AnyCPU;x64</Platforms>
         <PlatformTarget>x64</PlatformTarget>
+        <!-- CA1707: métodos de teste xUnit seguem o padrão Metodo_Cenario_ResultadoEsperado com sublinhados. -->
+        <NoWarn>$(NoWarn);CA1707</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>

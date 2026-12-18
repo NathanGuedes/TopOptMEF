@@ -23,13 +23,13 @@ public static class MshParser
     public static Result<MalhaMsh> Ler(string? caminho)
     {
         if (string.IsNullOrWhiteSpace(caminho))
-            return Result<MalhaMsh>.Fail("Nenhum caminho de arquivo foi informado.");
+            return Result.Fail<MalhaMsh>("Nenhum caminho de arquivo foi informado.");
 
         LeitorLinhas? leitorLinhas = null;
         try
         {
             if (Directory.Exists(caminho))
-                return Result<MalhaMsh>.Fail("Pastas não são suportadas. Selecione um arquivo.");
+                return Result.Fail<MalhaMsh>("Pastas não são suportadas. Selecione um arquivo.");
 
             // Abre em modo sequencial com buffer de 64 KB para reduzir chamadas ao sistema em malhas grandes.
             using var fluxo = new FileStream(caminho, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -39,40 +39,41 @@ public static class MshParser
 
             leitorLinhas = new LeitorLinhas(leitor);
             var tamanhoArquivo = fluxo.CanSeek ? fluxo.Length : 0;
-            return Result<MalhaMsh>.Ok(LerMalha(leitorLinhas, tamanhoArquivo));
+            return Result.Ok(LerMalha(leitorLinhas, tamanhoArquivo));
         }
         catch (InvalidDataException erro)
         {
-            return Result<MalhaMsh>.Fail(ComLinha(erro.Message, leitorLinhas));
+            return Result.Fail<MalhaMsh>(ComLinha(erro.Message, leitorLinhas));
         }
         catch (FormatException)
         {
-            return Result<MalhaMsh>.Fail(ComLinha("O arquivo .msh contém um número em formato inválido.", leitorLinhas));
+            return Result.Fail<MalhaMsh>(
+                ComLinha("O arquivo .msh contém um número em formato inválido.", leitorLinhas));
         }
         catch (OverflowException)
         {
-            return Result<MalhaMsh>.Fail(
+            return Result.Fail<MalhaMsh>(
                 ComLinha("O arquivo .msh contém um número grande demais para ser processado.", leitorLinhas));
         }
         catch (Exception erro) when (erro is FileNotFoundException or DirectoryNotFoundException)
         {
-            return Result<MalhaMsh>.Fail("O arquivo selecionado não foi encontrado.");
+            return Result.Fail<MalhaMsh>("O arquivo selecionado não foi encontrado.");
         }
         catch (PathTooLongException)
         {
-            return Result<MalhaMsh>.Fail("O caminho do arquivo excede o limite suportado pelo sistema.");
+            return Result.Fail<MalhaMsh>("O caminho do arquivo excede o limite suportado pelo sistema.");
         }
         catch (IOException erro)
         {
-            return Result<MalhaMsh>.Fail($"Erro ao ler o arquivo: {erro.Message}");
+            return Result.Fail<MalhaMsh>($"Erro ao ler o arquivo: {erro.Message}");
         }
         catch (UnauthorizedAccessException)
         {
-            return Result<MalhaMsh>.Fail("Sem permissão para acessar o arquivo selecionado.");
+            return Result.Fail<MalhaMsh>("Sem permissão para acessar o arquivo selecionado.");
         }
         catch (Exception erro) when (erro is ArgumentException or NotSupportedException)
         {
-            return Result<MalhaMsh>.Fail("Caminho de arquivo inválido.");
+            return Result.Fail<MalhaMsh>("Caminho de arquivo inválido.");
         }
     }
 
@@ -95,7 +96,7 @@ public static class MshParser
 
         foreach (var elemento in elementos)
         {
-            if (elemento.Length < 2)
+            if (elemento is null || elemento.Length < 2)
                 continue;
 
             // Começa pelo último nó para fechar o contorno sem usar o operador de resto (%).
@@ -201,10 +202,15 @@ public static class MshParser
         if (elementos.Count == 0)
             throw new InvalidDataException("A malha não possui triângulos (tipo 2) nem quadriláteros (tipo 3).");
 
-        // Garante que todos os ids citados nos elementos existem no dicionário de nós.
-        foreach (var idNo in from elemento in elementos from idNo in elemento where !nos.ContainsKey(idNo) select idNo)
+        // Garante que todos os ids citados nos elementos existem no dicionário de nós (sem alocações de LINQ).
+        // ReSharper disable once ForeachCanBePartlyConvertedToQueryUsingAnotherGetEnumerator
+        foreach (var elemento in elementos)
         {
-            throw new InvalidDataException($"Elemento referencia o nó {idNo}, que não existe na seção $Nodes.");
+            foreach (var idNo in elemento)
+            {
+                if (!nos.ContainsKey(idNo))
+                    throw new InvalidDataException($"Elemento referencia o nó {idNo}, que não existe na seção $Nodes.");
+            }
         }
 
         return new MalhaMsh(nos, elementos);

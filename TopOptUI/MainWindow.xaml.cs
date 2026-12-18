@@ -15,6 +15,12 @@ namespace TopOptUI;
 /// </summary>
 public partial class MainWindow : Window
 {
+    internal const string FiltroDialogoArquivos =
+        "Malhas e parâmetros (*.msh;*.json;*.txt;*.csv)|*.msh;*.json;*.txt;*.csv|" +
+        "Malha Gmsh (*.msh)|*.msh|" +
+        "Parâmetros (*.json;*.txt;*.csv)|*.json;*.txt;*.csv|" +
+        "Todos os arquivos (*.*)|*.*";
+
     private const string NelxPadrao = "30";
     private const string NelyPadrao = "10";
     private const string LxPadrao = "3,0";
@@ -171,6 +177,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.OemPlus)
+        {
+            e.Handled = true;
+            ZoomGrafico(1.25);
+            return;
+        }
+
         if (mods != ModifierKeys.Control)
             return;
 
@@ -306,8 +319,8 @@ public partial class MainWindow : Window
             await Task.Yield();
 
             var modelo = MeshHelper.CriarModeloMalha(validacao.Value);
-            ConfigurarApresentacaoModelo(modelo);
             PrepararNosParaModelo(modelo, serieNos: null, configGrade: validacao.Value);
+            ConfigurarApresentacaoModelo(modelo);
             PlotView.Model = modelo;
             _origemMalha = OrigemMalha.Parametros;
             _resumoGraficoAtual =
@@ -521,8 +534,8 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                ConfigurarApresentacaoModelo(modeloMsh);
                 PrepararNosParaModelo(modeloMsh, serieNosMsh, configGrade: null);
+                ConfigurarApresentacaoModelo(modeloMsh);
                 PlotView.Model = modeloMsh;
                 _origemMalha = OrigemMalha.ArquivoMsh;
                 _resumoGraficoAtual =
@@ -547,8 +560,8 @@ public partial class MainWindow : Window
             }
 
             var modeloArq = MeshHelper.CriarModeloMalha(resultado.Value);
-            ConfigurarApresentacaoModelo(modeloArq);
             PrepararNosParaModelo(modeloArq, serieNos: null, configGrade: resultado.Value);
+            ConfigurarApresentacaoModelo(modeloArq);
             PlotView.Model = modeloArq;
             _origemMalha = OrigemMalha.ArquivoParametros;
             _resumoGraficoAtual =
@@ -590,14 +603,14 @@ public partial class MainWindow : Window
         var arquivos = e.Data.GetData(DataFormats.FileDrop) as string[];
         if (arquivos is null || arquivos.Length == 0)
         {
-            AplicarResultadoSelecao(Result<FileMetadata>.Fail("Nenhum arquivo válido."),
+            AplicarResultadoSelecao(Result.Fail<FileMetadata>("Nenhum arquivo válido."),
                 _arquivoSelecionado is not null);
             return;
         }
 
         if (arquivos.Length > 1)
         {
-            AplicarResultadoSelecao(Result<FileMetadata>.Fail("Selecione apenas um arquivo por vez."),
+            AplicarResultadoSelecao(Result.Fail<FileMetadata>("Selecione apenas um arquivo por vez."),
                 _arquivoSelecionado is not null);
             return;
         }
@@ -613,7 +626,7 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = substituindo ? "Substituir Arquivo" : "Selecionar Arquivo",
-            Filter = "Malha Gmsh (*.msh)|*.msh|Todos os arquivos (*.*)|*.*",
+            Filter = FiltroDialogoArquivos,
             Multiselect = false,
             CheckFileExists = true,
             CheckPathExists = true
@@ -919,6 +932,7 @@ public partial class MainWindow : Window
 
         if (_serieNosAtual is not null)
         {
+            ThemeService.ApplyToNodeSeries(_serieNosAtual);
             _serieNosAtual.IsVisible = exibir;
             modelo.Series.Add(_serieNosAtual);
         }
@@ -930,7 +944,6 @@ public partial class MainWindow : Window
         if (modelo is null)
             return;
 
-        var adicionouSerie = false;
         if (ativo)
         {
             // Para malhas paramétricas, constrói os vetores de nós só quando o usuário liga a chave pela primeira vez.
@@ -938,11 +951,13 @@ public partial class MainWindow : Window
             {
                 _serieNosAtual = MalhaNodeSeries.CriarDeGrade(_configGradeAtual);
                 modelo.Series.Add(_serieNosAtual);
-                adicionouSerie = true;
             }
 
             if (_serieNosAtual is not null)
+            {
+                ThemeService.ApplyToNodeSeries(_serieNosAtual);
                 _serieNosAtual.IsVisible = true;
+            }
 
             AtualizarStatusGlobal("Exibição de nós ativada. Clique em um nó para selecionar.");
         }
@@ -955,7 +970,7 @@ public partial class MainWindow : Window
             AtualizarStatusGlobal("Exibição de nós desativada.");
         }
 
-        PlotView.InvalidatePlot(adicionouSerie);
+        PlotView.InvalidatePlot(true);
     }
 
     private void DefinirNoSelecionado(NoSelecionado? no, bool invalidar = true)
@@ -1026,7 +1041,18 @@ public partial class MainWindow : Window
 
     private void PlotView_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (PlotView.Model is null || Keyboard.Modifiers != ModifierKeys.None)
+        if (PlotView.Model is null)
+            return;
+
+        var mods = Keyboard.Modifiers;
+        if (mods == ModifierKeys.Shift && e.Key == Key.OemPlus)
+        {
+            ZoomGrafico(1.25);
+            e.Handled = true;
+            return;
+        }
+
+        if (mods != ModifierKeys.None)
             return;
 
         switch (e.Key)
@@ -1065,14 +1091,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ConfigurarApresentacaoModelo(PlotModel modelo)
+    private static void ConfigurarApresentacaoModelo(PlotModel modelo)
     {
         // Remove título interno (nome/estatísticas ficam só no cabeçalho do painel) e impõe razão 1:1.
         ThemeService.ApplyToPlotModel(modelo);
         modelo.Title = null;
         modelo.PlotType = PlotType.Cartesian;
         modelo.Padding = new OxyThickness(8, 12, 16, 12);
-        modelo.PlotMargins = new OxyThickness(56, 14, 18, 44);
+        modelo.PlotMargins = new OxyThickness(64, 14, 18, 44);
 
         var eixoX = modelo.Axes.FirstOrDefault(a => a.IsHorizontal());
         if (eixoX is not null)

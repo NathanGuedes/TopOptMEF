@@ -50,9 +50,18 @@ public sealed class MeshHelperTests : IDisposable
 
     [Theory]
     [InlineData("""{ "nelx": 60, "nely": 20, "lx": 3.5, "ly": 1.25 }""")]
-    [InlineData("# comentario\nnelx=60\nnely=20\nlx=3,5\nly=1,25")]
+    [InlineData("""
+                {
+                  // Comentário em JSON e vírgula final
+                  "nelx": 60,
+                  "nely": 20,
+                  "lx": 3.5,
+                  "ly": 1.25,
+                }
+                """)]
+    [InlineData("# comentario\nnelx=60 # elementos X\nnely=20 // elementos Y\nlx=3,5\nly=1,25")]
     [InlineData("nelx: 60; nely: 20; lx: 3.5; ly: 1.25")]
-    [InlineData("60 20 3.5 1.25")]
+    [InlineData("60 20 3.5 1.25 # dominio")]
     [InlineData("60; 20; 3,5; 1,25")]
     public void LerParametrosArquivo_FormatosSuportados_ExtraiConfigCorreta(string conteudo)
     {
@@ -90,11 +99,27 @@ public sealed class MeshHelperTests : IDisposable
     }
 
     [Fact]
-    public void CriarModeloMalha_ConfigValida_GeraQuatroSeriesCartesiana()
+    public void LerParametrosArquivo_JsonMalformado_RetornaErroEspecificoDeSintaxeJson()
+    {
+        var caminho = Path.Combine(_pastaTemp, "quebrado.json");
+        File.WriteAllText(caminho, """{ "nelx": 60, "nely": 20, "lx": 3.0, "ly": }""", Encoding.UTF8);
+
+        var resultado = MeshHelper.LerParametrosArquivo(caminho);
+
+        Assert.False(resultado.Success);
+        Assert.Contains("JSON", resultado.Error!, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void CriarModeloMalha_ConfigValida_GeraQuatroSeriesCartesianaSemTrackerNoClique()
     {
         var modelo = MeshHelper.CriarModeloMalha(new MeshConfig(10, 5, 2.0, 1.0));
+        ((OxyPlot.IPlotModel)modelo).Update(true);
 
         Assert.Equal(4, modelo.Series.Count);
         Assert.Equal(2, modelo.Axes.Count);
+        Assert.DoesNotContain(modelo.Series, s => s.GetType() == typeof(OxyPlot.Series.LineSeries));
+        Assert.All(modelo.Series,
+            serie => Assert.Null(serie.GetNearestPoint(new OxyPlot.ScreenPoint(0, 0), interpolate: true)));
     }
 }
