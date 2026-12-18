@@ -1,0 +1,81 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Superfícies -->
+    <SolidColorBrush x:Key="Surface" Color="#F4F6F8" />
+    <SolidColorBrush x:Key="SurfaceAlt" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SurfaceSubtle" Color="#FAFBFD" />
+    <SolidColorBrush x:Key="StatusBarBackground" Color="#F8FAFC" />
+    <SolidColorBrush x:Key="PlotBackground" Color="#FFFFFF" />
+
+    <!-- Textos -->
+    <SolidColorBrush x:Key="TextPrimary" Color="#1F2933" />
+    <SolidColorBrush x:Key="TextBody" Color="#333C45" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#52606D" />
+    <SolidColorBrush x:Key="TextDisabled" Color="#7A8694" />
+
+    <!-- Bordas e divisores -->
+    <SolidColorBrush x:Key="Border" Color="#D5DBE1" />
+    <SolidColorBrush x:Key="BorderSubtle" Color="#E2E7EC" />
+    <SolidColorBrush x:Key="BorderStrong" Color="#8A96A3" />
+
+    <!-- Cabeçalho institucional IFF -->
+    <SolidColorBrush x:Key="HeaderBackground" Color="#1E5631" />
+    <SolidColorBrush x:Key="HeaderBorder" Color="#163F24" />
+    <SolidColorBrush x:Key="HeaderText" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="HeaderSubtitle" Color="#D4E7DA" />
+
+    <!-- Ação principal (verde institucional com contraste WCAG AA) -->
+    <SolidColorBrush x:Key="Accent" Color="#237A32" />
+    <SolidColorBrush x:Key="AccentHover" Color="#1C6328" />
+    <SolidColorBrush x:Key="AccentPressed" Color="#154D1F" />
+    <SolidColorBrush x:Key="AccentText" Color="#FFFFFF" />
+
+    <!-- Campos de entrada -->
+    <SolidColorBrush x:Key="FieldBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="FieldDisabledBackground" Color="#ECEFF3" />
+    <SolidColorBrush x:Key="FieldBorder" Color="#86929E" />
+    <SolidColorBrush x:Key="FieldHoverBorder" Color="#5C6975" />
+    <SolidColorBrush x:Key="FieldFocusBorder" Color="#1E5631" />
+
+    <!-- Botões neutros, switch e progresso -->
+    <SolidColorBrush x:Key="ButtonNeutralBackground" Color="#F5F6F7" />
+    <SolidColorBrush x:Key="ButtonNeutralHover" Color="#E9EDF1" />
+    <SolidColorBrush x:Key="ButtonNeutralPressed" Color="#DCE2E8" />
+    <SolidColorBrush x:Key="SwitchTrackOff" Color="#8E99A4" />
+    <SolidColorBrush x:Key="ProgressTrack" Color="#DDE7DF" />
+    <SolidColorBrush x:Key="Disabled" Color="#9AA5B1" />
+
+    <!-- Estados semânticos -->
+    <SolidColorBrush x:Key="Success" Color="#1B5E2E" />
+    <SolidColorBrush x:Key="SuccessBackground" Color="#EFF7F1" />
+    <SolidColorBrush x:Key="SuccessBorder" Color="#7FB58E" />
+    <SolidColorBrush x:Key="Danger" Color="#A61B1B" />
+    <SolidColorBrush x:Key="DangerBackground" Color="#FEF2F2" />
+    <SolidColorBrush x:Key="DangerBorder" Color="#C93B3B" />
+    <SolidColorBrush x:Key="Warning" Color="#8A4B08" />
+    <SolidColorBrush x:Key="WarningBackground" Color="#FFFBEB" />
+    <SolidColorBrush x:Key="WarningBorder" Color="#D97706" />
+
+    <!-- Seleção, tooltips e barra de rolagem -->
+    <SolidColorBrush x:Key="SelectionBackground" Color="#C6E7CE" />
+    <SolidColorBrush x:Key="TooltipBackground" Color="#1F2933" />
+    <SolidColorBrush x:Key="TooltipBorder" Color="#333C45" />
+    <SolidColorBrush x:Key="TooltipText" Color="#F4F6F8" />
+    <SolidColorBrush x:Key="ScrollBarTrack" Color="#F0F2F5" />
+    <SolidColorBrush x:Key="ScrollBarThumb" Color="#B8C1CA" />
+    <SolidColorBrush x:Key="ScrollBarThumbHover" Color="#8E99A4" />
+
+    <!-- Gráfico OxyPlot -->
+    <SolidColorBrush x:Key="PlotMeshEdge" Color="#356E9E" />
+    <SolidColorBrush x:Key="PlotGrid" Color="#C8D0D8" />
+    <SolidColorBrush x:Key="PlotGridlineMajor" Color="#E2E7EC" />
+    <SolidColorBrush x:Key="PlotGridlineMinor" Color="#EEF1F4" />
+    <SolidColorBrush x:Key="PlotContour" Color="#1F2933" />
+    <SolidColorBrush x:Key="PlotBoundaryCondition" Color="#B22222" />
+    <SolidColorBrush x:Key="PlotAxisLine" Color="#4B5563" />
+    <SolidColorBrush x:Key="PlotNode" Color="#CD1F3B5C" />
+    <SolidColorBrush x:Key="PlotNodeSelected" Color="#C2410C" />
+    <SolidColorBrush x:Key="PlotNodeSelectedBorder" Color="#FFFFFF" />
+
+</ResourceDictionary>
