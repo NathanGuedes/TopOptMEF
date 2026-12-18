@@ -74,7 +74,7 @@
     <SolidColorBrush x:Key="PlotContour" Color="#D8DDE2" />
     <SolidColorBrush x:Key="PlotBoundaryCondition" Color="#EF6461" />
     <SolidColorBrush x:Key="PlotAxisLine" Color="#6E7681" />
-    <SolidColorBrush x:Key="PlotNode" Color="#D993C5FD" />
+    <SolidColorBrush x:Key="PlotNode" Color="#E879F9" />
     <SolidColorBrush x:Key="PlotNodeSelected" Color="#FB923C" />
     <SolidColorBrush x:Key="PlotNodeSelectedBorder" Color="#1B1D20" />
 
