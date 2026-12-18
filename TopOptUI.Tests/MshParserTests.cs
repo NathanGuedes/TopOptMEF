@@ -150,7 +150,11 @@ public sealed class MshParserTests : IDisposable
 
     private static string CaminhoExemplo(string nome)
     {
-        return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "TopOptUI", "Exemplos",
-            nome));
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "TopOptMEF.slnx")))
+            dir = dir.Parent;
+
+        var raiz = dir?.FullName ?? throw new DirectoryNotFoundException("Raiz da solução TopOptMEF não encontrada.");
+        return Path.Combine(raiz, "TopOptUI", "Exemplos", nome);
     }
 }
