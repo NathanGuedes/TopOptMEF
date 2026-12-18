@@ -6,6 +6,7 @@
         Title="TopOpt MEF - IFF" Height="680" Width="1100"
         MinWidth="880" MinHeight="580"
         Background="#F4F6F8" WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
         Loaded="MainWindow_Loaded"
         PreviewKeyDown="MainWindow_PreviewKeyDown">
 
@@ -607,7 +608,8 @@
 
             <!-- Divisor redimensionável (sem tooltip explicativo; apenas cursor SizeWE) -->
             <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch"
-                          Background="Transparent" Cursor="SizeWE" IsTabStop="False" />
+                          Background="Transparent" Cursor="SizeWE" IsTabStop="False"
+                          ShowsPreview="True" />
 
             <!-- Painel de visualização da malha (superfície plana única, sem cards aninhados) -->
             <Border x:Name="CardGrafico" Grid.Column="2" Background="White" Margin="0"
@@ -643,6 +645,7 @@
 
                     <!-- PlotView acessível por teclado (Tab / F6 / Setas / Ctrl++/-/0) -->
                     <oxy:PlotView x:Name="PlotView" Grid.Row="1" Margin="8"
+                                  Background="White"
                                   Focusable="True" IsTabStop="True" TabIndex="30"
                                   FocusVisualStyle="{x:Null}"
                                   GotKeyboardFocus="PlotView_GotKeyboardFocus"

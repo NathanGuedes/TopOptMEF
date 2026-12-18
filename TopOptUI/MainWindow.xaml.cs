@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -19,7 +18,6 @@ public partial class MainWindow : Window
     private const string NelyPadrao = "10";
     private const string LxPadrao = "3,0";
     private const string LyPadrao = "1,0";
-    private const int LimiteElementosUi = 500;
 
     // Constantes de tema sincronizadas com MainWindow.xaml
     private static readonly Brush VerdeFoco = CriarBrush("#1E5631");
@@ -309,7 +307,6 @@ public partial class MainWindow : Window
                 $"Malha {validacao.Value.Nelx} × {validacao.Value.Nely} ({validacao.Value.Lx:G4} × {validacao.Value.Ly:G4})";
 
             AtualizarEstadoGraficoEMenus();
-            AgendarEnquadramentoGrafico();
 
             AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Sucesso,
                 "Malha gerada.");
@@ -334,25 +331,25 @@ public partial class MainWindow : Window
     {
         TextBox? primeiroInvalido = null;
 
-        if (!ValidarInteiroLimite(TxtNelx.Text))
+        if (!MeshHelper.TryParseQuantidadeElementos(TxtNelx.Text, out _))
         {
             TxtNelx.Tag = "Error";
             primeiroInvalido ??= TxtNelx;
         }
 
-        if (!ValidarInteiroLimite(TxtNely.Text))
+        if (!MeshHelper.TryParseQuantidadeElementos(TxtNely.Text, out _))
         {
             TxtNely.Tag = "Error";
             primeiroInvalido ??= TxtNely;
         }
 
-        if (!ValidarNumeroPositivo(TxtLx.Text))
+        if (!MeshHelper.TryParseDimensao(TxtLx.Text, out _))
         {
             TxtLx.Tag = "Error";
             primeiroInvalido ??= TxtLx;
         }
 
-        if (!ValidarNumeroPositivo(TxtLy.Text))
+        if (!MeshHelper.TryParseDimensao(TxtLy.Text, out _))
         {
             TxtLy.Tag = "Error";
             primeiroInvalido ??= TxtLy;
@@ -363,19 +360,6 @@ public partial class MainWindow : Window
             primeiroInvalido.Focus();
             primeiroInvalido.SelectAll();
         }
-    }
-
-    private static bool ValidarInteiroLimite(string? texto)
-    {
-        return int.TryParse((texto ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var valor) &&
-               valor >= 1 && valor <= LimiteElementosUi;
-    }
-
-    private static bool ValidarNumeroPositivo(string? texto)
-    {
-        var normalizado = (texto ?? "").Trim().Replace(',', '.');
-        return double.TryParse(normalizado, NumberStyles.Float, CultureInfo.InvariantCulture, out var valor) &&
-               valor > 0 && !double.IsNaN(valor) && !double.IsInfinity(valor);
     }
 
     private void RestaurarParametrosPadrao()
@@ -455,7 +439,6 @@ public partial class MainWindow : Window
         }
 
         PlotView.Model = null;
-        PlotView.InvalidatePlot(true);
         _temMalhaCarregada = false;
         _malhaMshCarregada = false;
         _ultimaMalhaVeioDeParametros = false;
@@ -515,12 +498,21 @@ public partial class MainWindow : Window
             AtualizarStatusGlobal("Processando arquivo...", expirar: false);
 
             var caminho = _arquivoSelecionado.FullPath;
+            var nomeArquivo = _arquivoSelecionado.Name;
 
             if (caminho.EndsWith(".msh", StringComparison.OrdinalIgnoreCase))
             {
-                var leitura = await Task.Run(() => MshParser.Ler(caminho));
+                // Leitura e montagem do PlotModel (OxyPlot puro, sem objetos WPF) rodam fora da thread de UI.
+                var (leitura, modeloMsh) = await Task.Run(() =>
+                {
+                    var resultadoLeitura = MshParser.Ler(caminho);
+                    var modelo = resultadoLeitura.Success && resultadoLeitura.Value is not null
+                        ? MshParser.CriarModelo(resultadoLeitura.Value, nomeArquivo)
+                        : null;
+                    return (resultadoLeitura, modelo);
+                });
 
-                if (!leitura.Success || leitura.Value is null)
+                if (!leitura.Success || leitura.Value is null || modeloMsh is null)
                 {
                     var erroMsh = leitura.Error ?? "Erro ao ler arquivo .msh.";
                     AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Erro,
@@ -529,7 +521,6 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                var modeloMsh = MshParser.CriarModelo(leitura.Value, _arquivoSelecionado.Name);
                 ConfigurarApresentacaoModelo(modeloMsh);
                 PlotView.Model = modeloMsh;
                 _temMalhaCarregada = true;
@@ -539,7 +530,6 @@ public partial class MainWindow : Window
                     $"{_arquivoSelecionado.Name} ({leitura.Value.Nos.Count} nós, {leitura.Value.Elementos.Count} elementos)";
 
                 AtualizarEstadoGraficoEMenus();
-                AgendarEnquadramentoGrafico();
 
                 AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Sucesso,
                     "Malha carregada.");
@@ -567,7 +557,6 @@ public partial class MainWindow : Window
                 $"{_arquivoSelecionado.Name} ({resultado.Value.Nelx} × {resultado.Value.Nely} elementos)";
 
             AtualizarEstadoGraficoEMenus();
-            AgendarEnquadramentoGrafico();
 
             AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Sucesso,
                 "Malha gerada.");
@@ -731,15 +720,29 @@ public partial class MainWindow : Window
         else
             LimparEstadoArquivo();
 
-        PlotView.Model = snapshot.ModeloGrafico;
+        if (snapshot.ModeloGrafico is not null)
+        {
+            if (ReferenceEquals(PlotView.Model, snapshot.ModeloGrafico))
+            {
+                PlotView.ResetAllAxes();
+            }
+            else
+            {
+                snapshot.ModeloGrafico.ResetAllAxes();
+                PlotView.Model = snapshot.ModeloGrafico;
+            }
+        }
+        else
+        {
+            PlotView.Model = null;
+        }
+
         _temMalhaCarregada = snapshot.TemMalhaCarregada;
         _malhaMshCarregada = snapshot.MalhaMshCarregada;
         _resumoGraficoAtual = snapshot.DescricaoStatusGrafico;
         BtnLimparMalha.IsEnabled = !_processandoArquivo && _temMalhaCarregada;
 
         AtualizarEstadoGraficoEMenus();
-        if (PlotView.Model is not null)
-            AgendarEnquadramentoGrafico();
         AtualizarStatusGlobal("Restaurado.");
 
         if (AbasLaterais.SelectedItem == TabArquivo)
@@ -927,18 +930,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AgendarEnquadramentoGrafico()
-    {
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-        {
-            if (PlotView.Model is null)
-                return;
-
-            PlotView.ResetAllAxes();
-            PlotView.InvalidatePlot(true);
-        });
-    }
-
     private void ZoomGrafico(double fator)
     {
         if (PlotView.Model is null)
@@ -978,8 +969,8 @@ public partial class MainWindow : Window
         if (PlotView.Model is null)
             return;
 
+        // ResetAllAxes já atualiza os eixos e agenda um único redesenho sem reprocessar os dados.
         PlotView.ResetAllAxes();
-        PlotView.InvalidatePlot(true);
         AtualizarStatusGlobal("Enquadrado.");
     }
 
