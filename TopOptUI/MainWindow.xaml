@@ -59,6 +59,15 @@
                               InputGestureText="Ctrl+N"
                               IsCheckable="True" IsChecked="False" IsEnabled="False" Click="MenuExibirNos_Click" />
                     <Separator />
+                    <MenuItem Header="_Tema">
+                        <MenuItem x:Name="MenuTemaSistema" Header="_Sistema"
+                                  IsCheckable="True" Click="MenuTemaSistema_Click" />
+                        <MenuItem x:Name="MenuTemaClaro" Header="_Claro"
+                                  IsCheckable="True" Click="MenuTemaClaro_Click" />
+                        <MenuItem x:Name="MenuTemaEscuro" Header="_Escuro"
+                                  IsCheckable="True" Click="MenuTemaEscuro_Click" />
+                    </MenuItem>
+                    <Separator />
                     <MenuItem Header="A_lternar foco (Painel / Gráfico)"
                               Click="MenuAlternarFoco_Click" />
                 </MenuItem>

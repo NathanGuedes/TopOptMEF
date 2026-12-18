@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Security;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -33,6 +34,8 @@ public static class ThemeService
     private const string ChaveAppsUseLightTheme = "AppsUseLightTheme";
     private const string UriClaro = "Themes/Light.xaml";
     private const string UriEscuro = "Themes/Dark.xaml";
+    private const long TamanhoMaximoConfigBytes = 64 * 1024;
+    private static readonly JsonSerializerOptions OpcoesJson = new() { WriteIndented = true };
 
     private static ResourceDictionary? _dicionarioAtual;
     private static volatile PlotThemePalette? _plotPalette;
@@ -44,11 +47,81 @@ public static class ThemeService
 
     public static event EventHandler? ThemeChanged;
 
-    public static void Apply(AppTheme theme)
+    public static string DefaultSettingsPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TopOptUI",
+            "settings.json");
+
+    public static void Initialize()
     {
+        Apply(LoadSavedTheme(), persist: false);
+    }
+
+    public static void Apply(AppTheme theme, bool persist = true)
+    {
+        var escolhaMudou = CurrentTheme != theme;
         CurrentTheme = theme;
         AtualizarObservadorSistema(theme == AppTheme.System);
-        AplicarEfetivo(ResolveIsDark(theme, ReadSystemPrefersDark()));
+        var efetivoMudou = AplicarEfetivo(ResolveIsDark(theme, ReadSystemPrefersDark()));
+
+        if (persist)
+            SaveTheme(theme);
+
+        if (escolhaMudou && !efetivoMudou)
+            ThemeChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    public static AppTheme LoadSavedTheme(string? caminho = null)
+    {
+        var arquivo = caminho ?? DefaultSettingsPath;
+        try
+        {
+            if (!File.Exists(arquivo))
+                return AppTheme.System;
+
+            var info = new FileInfo(arquivo);
+            if (info.Length == 0 || info.Length > TamanhoMaximoConfigBytes)
+                return AppTheme.System;
+
+            using var fluxo = File.OpenRead(arquivo);
+            using var doc = JsonDocument.Parse(fluxo);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                !doc.RootElement.TryGetProperty("theme", out var prop) ||
+                prop.ValueKind != JsonValueKind.String)
+                return AppTheme.System;
+
+            var texto = prop.GetString();
+            if (!string.IsNullOrEmpty(texto) && char.IsLetter(texto[0]) &&
+                Enum.TryParse<AppTheme>(texto, ignoreCase: true, out var tema) &&
+                Enum.IsDefined(tema))
+                return tema;
+
+            return AppTheme.System;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+                                       or ArgumentException or NotSupportedException)
+        {
+            Trace.TraceWarning($"Falha ao ler configuração de tema; usando Sistema. ({ex.Message})");
+            return AppTheme.System;
+        }
+    }
+
+    public static void SaveTheme(AppTheme theme, string? caminho = null)
+    {
+        var arquivo = caminho ?? DefaultSettingsPath;
+        try
+        {
+            var pasta = Path.GetDirectoryName(arquivo);
+            if (!string.IsNullOrEmpty(pasta))
+                Directory.CreateDirectory(pasta);
+
+            var json = JsonSerializer.Serialize(new ThemeConfig(theme.ToString()), OpcoesJson);
+            File.WriteAllText(arquivo, json);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+                                       or NotSupportedException)
+        {
+            Trace.TraceWarning($"Falha ao salvar configuração de tema. ({ex.Message})");
+        }
     }
 
     public static void Shutdown()
@@ -150,7 +223,7 @@ public static class ThemeService
         }
     }
 
-    private static void AplicarEfetivo(bool usarEscuro)
+    private static bool AplicarEfetivo(bool usarEscuro)
     {
         var mudou = IsDarkActive != usarEscuro || _dicionarioAtual is null;
         IsDarkActive = usarEscuro;
@@ -176,6 +249,8 @@ public static class ThemeService
 
         if (mudou)
             ThemeChanged?.Invoke(null, EventArgs.Empty);
+
+        return mudou;
     }
 
     private static PlotThemePalette? ObterPaletaPlot()
@@ -231,6 +306,8 @@ public static class ThemeService
         Trace.TraceWarning($"Token de tema '{chave}' não encontrado para o OxyPlot.");
         return OxyColors.Automatic;
     }
+
+    private sealed record ThemeConfig(string theme);
 
     // Snapshot imutável de OxyColor (struct puro) para uso seguro em threads de fundo como Task.Run.
     private sealed record PlotThemePalette(

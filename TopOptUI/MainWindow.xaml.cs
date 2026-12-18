@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private MeshConfig? _configGradeAtual;
     private NoSelecionado? _noSelecionado;
     private UndoSnapshot? _ultimoUndo;
+    private bool _temaEscuroAplicado;
 
     /// <summary>
     ///     Inicializa os componentes visuais da janela sem renderizar malha inicial no OxyPlot.
@@ -62,6 +63,8 @@ public partial class MainWindow : Window
         AtualizarVisibilidadeAreaArquivo(false);
         AtualizarEstadoGraficoEMenus();
 
+        _temaEscuroAplicado = ThemeService.IsDarkActive;
+        AtualizarMenuTema();
         SourceInitialized += (_, _) => WindowTitleBarTheme.Apply(this, ThemeService.IsDarkActive);
         ThemeService.ThemeChanged += OnThemeChanged;
         Closed += (_, _) => ThemeService.ThemeChanged -= OnThemeChanged;
@@ -1156,12 +1159,34 @@ public partial class MainWindow : Window
 
     private void OnThemeChanged(object? sender, EventArgs e)
     {
+        AtualizarMenuTema();
+        if (_temaEscuroAplicado == ThemeService.IsDarkActive)
+            return;
+
+        _temaEscuroAplicado = ThemeService.IsDarkActive;
         WindowTitleBarTheme.Apply(this, ThemeService.IsDarkActive);
         if (PlotView.Model is not null)
         {
             ThemeService.ApplyToPlotModel(PlotView.Model);
             PlotView.InvalidatePlot(false);
         }
+    }
+
+    private void MenuTemaSistema_Click(object sender, RoutedEventArgs e) => SelecionarTema(AppTheme.System);
+    private void MenuTemaClaro_Click(object sender, RoutedEventArgs e) => SelecionarTema(AppTheme.Light);
+    private void MenuTemaEscuro_Click(object sender, RoutedEventArgs e) => SelecionarTema(AppTheme.Dark);
+
+    private void SelecionarTema(AppTheme tema)
+    {
+        ThemeService.Apply(tema);
+        AtualizarMenuTema();
+    }
+
+    private void AtualizarMenuTema()
+    {
+        MenuTemaSistema.IsChecked = ThemeService.CurrentTheme == AppTheme.System;
+        MenuTemaClaro.IsChecked = ThemeService.CurrentTheme == AppTheme.Light;
+        MenuTemaEscuro.IsChecked = ThemeService.CurrentTheme == AppTheme.Dark;
     }
 
     private void MenuSelecionarArquivo_Click(object sender, RoutedEventArgs e) => SelecionarOuSubstituirArquivoGlobal();
