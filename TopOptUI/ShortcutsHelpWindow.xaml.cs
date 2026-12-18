@@ -1,4 +1,5 @@
 using System.Windows;
+using TopOptUI.Themes;
 
 namespace TopOptUI;
 
@@ -39,6 +40,15 @@ public partial class ShortcutsHelpWindow : Window
 
         if (abrirAbaFormatos)
             AbasAjuda.SelectedItem = TabFormatos;
+
+        SourceInitialized += (_, _) => WindowTitleBarTheme.Apply(this, ThemeService.IsDarkActive);
+        ThemeService.ThemeChanged += OnThemeChanged;
+        Closed += (_, _) => ThemeService.ThemeChanged -= OnThemeChanged;
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        WindowTitleBarTheme.Apply(this, ThemeService.IsDarkActive);
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)

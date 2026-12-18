@@ -1,5 +1,6 @@
 using OxyPlot;
 using OxyPlot.Series;
+using TopOptUI.Themes;
 
 namespace TopOptUI;
 
@@ -10,15 +11,11 @@ internal readonly record struct NoSelecionado(int Indice, int Id, double X, doub
 // Fica oculta por padrão (IsVisible = false) e só é desenhada quando o usuário liga a chave.
 internal sealed class MalhaNodeSeries : XYAxisSeries
 {
-    internal const int MaxNosPorLote = 2_000;
+    private const int MaxNosPorLote = 2_000;
     private const double TamanhoPontoPx = 3.0;
     private const double MeioPontoPx = TamanhoPontoPx / 2.0;
     private const double DiametroSelecionadoPx = 9.0;
     private const double RaioSelecionadoPx = DiametroSelecionadoPx / 2.0;
-
-    private static readonly OxyColor CorNo = OxyColor.FromAColor(205, OxyColor.FromRgb(0x1F, 0x3B, 0x5C));
-    private static readonly OxyColor CorSelecionado = OxyColor.FromRgb(0xEA, 0x58, 0x0C);
-    private static readonly OxyColor CorBordaSelecionado = OxyColors.White;
 
     private readonly int[] _ids;
     private readonly double[] _xs;
@@ -30,7 +27,7 @@ internal sealed class MalhaNodeSeries : XYAxisSeries
     private readonly double _maxY;
     private int? _indiceSelecionado;
 
-    public MalhaNodeSeries(int[] ids, double[] xs, double[] ys)
+    private MalhaNodeSeries(int[] ids, double[] xs, double[] ys)
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(xs);
@@ -63,7 +60,15 @@ internal sealed class MalhaNodeSeries : XYAxisSeries
         _maxX = maxX;
         _minY = minY;
         _maxY = maxY;
+
+        ThemeService.ApplyToNodeSeries(this);
     }
+
+    public OxyColor NodeColor { get; internal set; } = OxyColors.Automatic;
+
+    public OxyColor SelectedNodeColor { get; internal set; } = OxyColors.Automatic;
+
+    public OxyColor SelectedNodeBorderColor { get; internal set; } = OxyColors.Automatic;
 
     public int QuantidadeNos => _ids.Length;
 
@@ -162,11 +167,9 @@ internal sealed class MalhaNodeSeries : XYAxisSeries
             var dx = eixoX.Transform(x) - pontoTela.X;
             var dy = eixoY.Transform(y) - pontoTela.Y;
             var distQuad = dx * dx + dy * dy;
-            if (distQuad < melhorDistQuad)
-            {
-                melhorDistQuad = distQuad;
-                melhorIndice = i;
-            }
+            if (!(distQuad < melhorDistQuad)) continue;
+            melhorDistQuad = distQuad;
+            melhorIndice = i;
         }
 
         if (melhorIndice < 0)
@@ -188,12 +191,6 @@ internal sealed class MalhaNodeSeries : XYAxisSeries
 
     protected override void UpdateData()
     {
-    }
-
-    protected override void UpdateMaxMin()
-    {
-        // Não altera os limites dos eixos para que ligar/desligar os nós nunca desloque o enquadramento.
-        base.UpdateMaxMin();
     }
 
     public override void Render(IRenderContext rc)
@@ -233,19 +230,17 @@ internal sealed class MalhaNodeSeries : XYAxisSeries
         if (_bufferTela.Count > 0)
             DesenharLote(rc);
 
-        if (_indiceSelecionado is { } idx)
+        if (_indiceSelecionado is not { } idx) return;
         {
             var x = _xs[idx];
             var y = _ys[idx];
-            if (x >= xMin && x <= xMax && y >= yMin && y <= yMax)
-            {
-                var sx = eixoX.Transform(x);
-                var sy = eixoY.Transform(y);
-                rc.DrawEllipse(
-                    new OxyRect(sx - RaioSelecionadoPx, sy - RaioSelecionadoPx, DiametroSelecionadoPx,
-                        DiametroSelecionadoPx),
-                    CorSelecionado, CorBordaSelecionado, 1.8, EdgeRenderingMode.PreferGeometricAccuracy);
-            }
+            if (!(x >= xMin) || !(x <= xMax) || !(y >= yMin) || !(y <= yMax)) return;
+            var sx = eixoX.Transform(x);
+            var sy = eixoY.Transform(y);
+            rc.DrawEllipse(
+                new OxyRect(sx - RaioSelecionadoPx, sy - RaioSelecionadoPx, DiametroSelecionadoPx,
+                    DiametroSelecionadoPx),
+                SelectedNodeColor, SelectedNodeBorderColor, 1.8, EdgeRenderingMode.PreferGeometricAccuracy);
         }
     }
 
@@ -255,7 +250,7 @@ internal sealed class MalhaNodeSeries : XYAxisSeries
 
     private void DesenharLote(IRenderContext rc)
     {
-        rc.DrawRectangles(_bufferTela, CorNo, OxyColors.Undefined, 0, EdgeRenderingMode);
+        rc.DrawRectangles(_bufferTela, NodeColor, OxyColors.Undefined, 0, EdgeRenderingMode);
         _bufferTela.Clear();
     }
 }

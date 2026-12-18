@@ -9,7 +9,7 @@ internal sealed class MalhaSegmentSeries : XYAxisSeries
 {
     // Limita cada StreamGeometry a 2.000 segmentos (4.000 pontos) para ficar bem abaixo do limite
     // de 65.535 vértices/índices de 16 bits do pipeline Direct3D 9 do WPF (milcore) e evitar corrupção visual na GPU.
-    internal const int MaxSegmentosPorLote = 2_000;
+    private const int MaxSegmentosPorLote = 2_000;
     private const int MaxPontosPorLote = MaxSegmentosPorLote * 2;
 
     private readonly List<DataPoint> _segmentos; // pares (p0, p1), (p2, p3), ...
@@ -51,11 +51,9 @@ internal sealed class MalhaSegmentSeries : XYAxisSeries
         _maxY = maxY;
     }
 
-    public OxyColor Color { get; }
+    public OxyColor Color { get; internal set; }
 
-    public double StrokeThickness { get; }
-
-    public int QuantidadeSegmentos => _segmentos.Count / 2;
+    private double StrokeThickness { get; }
 
     public IReadOnlyList<DataPoint> Segmentos => _segmentos;
 

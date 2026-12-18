@@ -6,6 +6,7 @@ using System.Text.Json;
 using OxyPlot;
 using OxyPlot.Axes;
 using OxyPlot.Series;
+using TopOptUI.Themes;
 
 namespace TopOptUI;
 
@@ -284,10 +285,14 @@ public static class MeshHelper
             segmentosGrade.Add(new DataPoint(config.Lx, y));
         }
 
-        var grade = new MalhaSegmentSeries(segmentosGrade, OxyColors.LightGray, 1, EdgeRenderingMode.PreferSharpness);
+        var grade = new MalhaSegmentSeries(segmentosGrade, OxyColors.Automatic, 1, EdgeRenderingMode.PreferSharpness)
+        {
+            Tag = PlotSeriesRole.Grade
+        };
 
         // Contorno: um retângulo, desenhado como uma linha única fechada.
-        var contorno = CriarLinha(OxyColors.Black, 2, 5, EdgeRenderingMode.PreferSharpness);
+        var contorno = CriarLinha(OxyColors.Automatic, 2, 5, EdgeRenderingMode.PreferSharpness);
+        contorno.Tag = PlotSeriesRole.Contorno;
         contorno.Points.Add(new DataPoint(0, 0));
         contorno.Points.Add(new DataPoint(config.Lx, 0));
         contorno.Points.Add(new DataPoint(config.Lx, config.Ly));
@@ -295,7 +300,8 @@ public static class MeshHelper
         contorno.Points.Add(new DataPoint(0, 0));
 
         // Engaste: linha grossa na borda esquerda.
-        var engaste = CriarLinha(OxyColors.Firebrick, 5, 2, EdgeRenderingMode.PreferSharpness);
+        var engaste = CriarLinha(OxyColors.Automatic, 5, 2, EdgeRenderingMode.PreferSharpness);
+        engaste.Tag = PlotSeriesRole.Engaste;
         engaste.Points.Add(new DataPoint(0, 0));
         engaste.Points.Add(new DataPoint(0, config.Ly));
 
@@ -311,14 +317,18 @@ public static class MeshHelper
             segmentosHachuras.Add(new DataPoint(-tamanhoHachura, y - tamanhoHachura));
         }
 
-        var hachuras = new MalhaSegmentSeries(segmentosHachuras, OxyColors.Firebrick, 1.5,
-            EdgeRenderingMode.PreferGeometricAccuracy);
+        var hachuras = new MalhaSegmentSeries(segmentosHachuras, OxyColors.Automatic, 1.5,
+            EdgeRenderingMode.PreferGeometricAccuracy)
+        {
+            Tag = PlotSeriesRole.Hachuras
+        };
 
         // A ordem define o que fica por cima: a grade fica no fundo.
         modelo.Series.Add(grade);
         modelo.Series.Add(contorno);
         modelo.Series.Add(engaste);
         modelo.Series.Add(hachuras);
+        ThemeService.ApplyToPlotModel(modelo);
 
         return modelo;
     }
@@ -365,10 +375,7 @@ public static class MeshHelper
         }
 
         var cultura = CultureInfo.CurrentCulture;
-        if (posicao == 0)
-            return $"{valor.ToString("N0", cultura)} {UnidadesTamanho[posicao]}";
-
-        return $"{valor.ToString("N2", cultura)} {UnidadesTamanho[posicao]} ({bytes.ToString("N0", cultura)} bytes)";
+        return posicao == 0 ? $"{valor.ToString("N0", cultura)} {UnidadesTamanho[posicao]}" : $"{valor.ToString("N2", cultura)} {UnidadesTamanho[posicao]} ({bytes.ToString("N0", cultura)} bytes)";
     }
 
     // ---- Leitura segura do arquivo ----
@@ -377,10 +384,13 @@ public static class MeshHelper
     {
         if (fluxo.CanSeek)
         {
-            if (fluxo.Length == 0)
-                return Result<string>.Fail(MensagemArquivoVazio);
-            if (fluxo.Length > TamanhoMaximoArquivoBytes)
-                return Result<string>.Fail(MensagemArquivoGrande);
+            switch (fluxo.Length)
+            {
+                case 0:
+                    return Result<string>.Fail(MensagemArquivoVazio);
+                case > TamanhoMaximoArquivoBytes:
+                    return Result<string>.Fail(MensagemArquivoGrande);
+            }
         }
 
         var tamanhoEstimado = fluxo.CanSeek ? (int)fluxo.Length : 4096;
@@ -435,10 +445,7 @@ public static class MeshHelper
         using var leitor = new StreamReader(memoria, detectEncodingFromByteOrderMarks: true);
         var conteudo = leitor.ReadToEnd();
 
-        if (conteudo.Contains('\0'))
-            return Result<string>.Fail(MensagemFormatoBinario);
-
-        return Result<string>.Ok(conteudo);
+        return conteudo.Contains('\0') ? Result<string>.Fail(MensagemFormatoBinario) : Result<string>.Ok(conteudo);
     }
 
     private static bool TemBomMultibyte(ReadOnlySpan<byte> bytes)
@@ -455,12 +462,10 @@ public static class MeshHelper
     {
         var texto = conteudo.AsSpan().Trim();
 
-        if (texto.StartsWith('{'))
-        {
-            var viaJson = LerJson(conteudo);
-            if (viaJson is not null)
-                return viaJson;
-        }
+        if (!texto.StartsWith('{')) return LerChaveValor(texto) ?? LerDelimitado(texto);
+        var viaJson = LerJson(conteudo);
+        if (viaJson is not null)
+            return viaJson;
 
         return LerChaveValor(texto) ?? LerDelimitado(texto);
     }

@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OxyPlot;
+using TopOptUI.Themes;
 
 namespace TopOptUI;
 
@@ -19,17 +20,6 @@ public partial class MainWindow : Window
     private const string LxPadrao = "3,0";
     private const string LyPadrao = "1,0";
     private const double RaioSelecaoNoPx = 10.0;
-
-    // Constantes de tema sincronizadas com MainWindow.xaml
-    private static readonly Brush VerdeFoco = CriarBrush("#1E5631");
-    private static readonly Brush SucessoTexto = CriarBrush("#1E5631");
-    private static readonly Brush SucessoFundo = CriarBrush("#F0F7F2");
-    private static readonly Brush SucessoBorda = CriarBrush("#B5D6BE");
-    private static readonly Brush ErroTexto = CriarBrush("#B91C1C");
-    private static readonly Brush ErroFundo = CriarBrush("#FEF2F2");
-    private static readonly Brush ErroBorda = CriarBrush("#E5A4A4");
-    private static readonly Brush BordaSutil = CriarBrush("#D5DBE1");
-    private static readonly Brush FundoDrop = CriarBrush("#FAFBFD");
 
     // Temporizadores por elemento de aviso e para expiração da barra de status (~4 s -> "Pronto").
     private readonly Dictionary<UIElement, DispatcherTimer> _temporizadoresAviso = new();
@@ -46,6 +36,7 @@ public partial class MainWindow : Window
     private MeshConfig? _configGradeAtual;
     private NoSelecionado? _noSelecionado;
     private UndoSnapshot? _ultimoUndo;
+    private bool _temaEscuroAplicado;
 
     /// <summary>
     ///     Inicializa os componentes visuais da janela sem renderizar malha inicial no OxyPlot.
@@ -71,6 +62,12 @@ public partial class MainWindow : Window
         PlotView.Model = null;
         AtualizarVisibilidadeAreaArquivo(false);
         AtualizarEstadoGraficoEMenus();
+
+        _temaEscuroAplicado = ThemeService.IsDarkActive;
+        AtualizarMenuTema();
+        SourceInitialized += (_, _) => WindowTitleBarTheme.Apply(this, ThemeService.IsDarkActive);
+        ThemeService.ThemeChanged += OnThemeChanged;
+        Closed += (_, _) => ThemeService.ThemeChanged -= OnThemeChanged;
     }
 
     // ========================================================================
@@ -745,6 +742,8 @@ public partial class MainWindow : Window
             if (_serieNosAtual is not null)
                 _serieNosAtual.IsVisible = exibirNos;
 
+            ThemeService.ApplyToPlotModel(snapshot.ModeloGrafico);
+
             if (ReferenceEquals(PlotView.Model, snapshot.ModeloGrafico))
             {
                 snapshot.ModeloGrafico.ResetAllAxes();
@@ -872,7 +871,7 @@ public partial class MainWindow : Window
 
     private void PlotView_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        CardGrafico.BorderBrush = VerdeFoco;
+        CardGrafico.SetResourceReference(Border.BorderBrushProperty, "FieldFocusBorder");
     }
 
     private void PlotView_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
@@ -1082,6 +1081,7 @@ public partial class MainWindow : Window
     private void ConfigurarApresentacaoModelo(PlotModel modelo)
     {
         // Remove título interno (nome/estatísticas ficam só no cabeçalho do painel) e impõe razão 1:1.
+        ThemeService.ApplyToPlotModel(modelo);
         modelo.Title = null;
         modelo.PlotType = PlotType.Cartesian;
         modelo.Padding = new OxyThickness(8, 12, 16, 12);
@@ -1155,6 +1155,38 @@ public partial class MainWindow : Window
         // ResetAllAxes já atualiza os eixos e agenda um único redesenho sem reprocessar os dados.
         PlotView.ResetAllAxes();
         AtualizarStatusGlobal("Enquadrado.");
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        AtualizarMenuTema();
+        if (_temaEscuroAplicado == ThemeService.IsDarkActive)
+            return;
+
+        _temaEscuroAplicado = ThemeService.IsDarkActive;
+        WindowTitleBarTheme.Apply(this, ThemeService.IsDarkActive);
+        if (PlotView.Model is not null)
+        {
+            ThemeService.ApplyToPlotModel(PlotView.Model);
+            PlotView.InvalidatePlot(false);
+        }
+    }
+
+    private void MenuTemaSistema_Click(object sender, RoutedEventArgs e) => SelecionarTema(AppTheme.System);
+    private void MenuTemaClaro_Click(object sender, RoutedEventArgs e) => SelecionarTema(AppTheme.Light);
+    private void MenuTemaEscuro_Click(object sender, RoutedEventArgs e) => SelecionarTema(AppTheme.Dark);
+
+    private void SelecionarTema(AppTheme tema)
+    {
+        ThemeService.Apply(tema);
+        AtualizarMenuTema();
+    }
+
+    private void AtualizarMenuTema()
+    {
+        MenuTemaSistema.IsChecked = ThemeService.CurrentTheme == AppTheme.System;
+        MenuTemaClaro.IsChecked = ThemeService.CurrentTheme == AppTheme.Light;
+        MenuTemaEscuro.IsChecked = ThemeService.CurrentTheme == AppTheme.Dark;
     }
 
     private void MenuSelecionarArquivo_Click(object sender, RoutedEventArgs e) => SelecionarOuSubstituirArquivoGlobal();
@@ -1267,9 +1299,7 @@ public partial class MainWindow : Window
     {
         PararTemporizadorAviso(BannerFeedbackSelecao);
 
-        BannerFeedbackSelecao.Background = sucesso ? SucessoFundo : ErroFundo;
-        BannerFeedbackSelecao.BorderBrush = sucesso ? SucessoBorda : ErroBorda;
-        TxtFeedbackSelecao.Foreground = sucesso ? SucessoTexto : ErroTexto;
+        AplicarTemaBanner(BannerFeedbackSelecao, TxtFeedbackSelecao, erro: !sucesso);
         TxtFeedbackSelecao.Text = mensagem;
         BannerFeedbackSelecao.Visibility = Visibility.Visible;
 
@@ -1295,10 +1325,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var erro = tipo == StatusTipo.Erro;
-        banner.Background = erro ? ErroFundo : SucessoFundo;
-        banner.BorderBrush = erro ? ErroBorda : SucessoBorda;
-        texto.Foreground = erro ? ErroTexto : SucessoTexto;
+        AplicarTemaBanner(banner, texto, erro: tipo == StatusTipo.Erro);
         texto.Text = mensagem;
         progress.Visibility = tipo == StatusTipo.Carregando ? Visibility.Visible : Visibility.Collapsed;
         banner.Visibility = Visibility.Visible;
@@ -1340,15 +1367,15 @@ public partial class MainWindow : Window
 
     private void AtualizarDestaqueDropZone(bool ativo)
     {
-        DropZoneArquivo.Background = ativo ? SucessoFundo : FundoDrop;
-        DropZoneArquivo.BorderBrush = ativo ? VerdeFoco : BordaSutil;
+        DropZoneArquivo.SetResourceReference(Border.BackgroundProperty, ativo ? "SuccessBackground" : "SurfaceSubtle");
+        DropZoneArquivo.SetResourceReference(Border.BorderBrushProperty, ativo ? "FieldFocusBorder" : "Border");
     }
 
-    private static Brush CriarBrush(string hex)
+    private static void AplicarTemaBanner(Border banner, TextBlock texto, bool erro)
     {
-        var brush = (Brush)new BrushConverter().ConvertFromString(hex)!;
-        brush.Freeze();
-        return brush;
+        banner.SetResourceReference(Border.BackgroundProperty, erro ? "DangerBackground" : "SuccessBackground");
+        banner.SetResourceReference(Border.BorderBrushProperty, erro ? "DangerBorder" : "SuccessBorder");
+        texto.SetResourceReference(TextBlock.ForegroundProperty, erro ? "Danger" : "Success");
     }
 
     private sealed record UndoSnapshot(
