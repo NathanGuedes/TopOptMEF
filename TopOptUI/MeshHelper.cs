@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using OxyPlot;
 using OxyPlot.Axes;
@@ -65,7 +67,21 @@ public static class MeshHelper
 {
     private const int LimiteElementos = 500; // máximo de elementos por eixo (evita gráfico lento)
     private const int MaxHachuras = 20; // máximo de tracinhos desenhados no engaste
+    private const int TamanhoBufferLeitura = 64 * 1024;
     private const long TamanhoMaximoArquivoBytes = 10 * 1024 * 1024; // 10 MB
+
+    private const string MensagemArquivoVazio =
+        "O arquivo selecionado está vazio. Forneça um arquivo com os parâmetros da malha.";
+
+    private const string MensagemArquivoGrande =
+        "O arquivo excede o tamanho máximo suportado (10 MB) para leitura de parâmetros.";
+
+    private const string MensagemFormatoBinario =
+        "Formato binário não suportado. Utilize um arquivo de texto estruturado (JSON, chave=valor ou valores delimitados).";
+
+    private static readonly string[] UnidadesTamanho = ["B", "KB", "MB", "GB", "TB"];
+    private static readonly SearchValues<char> SeparadoresPadrao = SearchValues.Create(" \t,");
+    private static readonly SearchValues<char> TodosSeparadores = SearchValues.Create(" \t,;");
 
     // ------------------------------------------------------------------------
     //  1. VALIDAÇÃO DOS PARÂMETROS
@@ -81,24 +97,28 @@ public static class MeshHelper
     /// <returns>A configuração validada, ou a mensagem de erro para mostrar na tela.</returns>
     public static Result<MeshConfig> ValidarParametros(string? nelxTxt, string? nelyTxt, string? lxTxt, string? lyTxt)
     {
-        // Número de elementos: inteiros entre 1 e o limite.
-        var nelxOk = int.TryParse((nelxTxt ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture,
-            out var nelx);
-        var nelyOk = int.TryParse((nelyTxt ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture,
-            out var nely);
-
-        if (!nelxOk || !nelyOk || !DentroDoLimite(nelx) || !DentroDoLimite(nely))
+        if (!TryParseQuantidadeElementos(nelxTxt, out var nelx) ||
+            !TryParseQuantidadeElementos(nelyTxt, out var nely))
             return Result<MeshConfig>.Fail($"Informe inteiros entre 1 e {LimiteElementos} para nelx e nely.");
 
-        // Comprimentos: números maiores que zero.
-        var lxOk = TryParseNumero(lxTxt, out var lx);
-        var lyOk = TryParseNumero(lyTxt, out var ly);
-
-        if (!lxOk || !lyOk || !PositivoFinito(lx) || !PositivoFinito(ly))
+        if (!TryParseDimensao(lxTxt, out var lx) ||
+            !TryParseDimensao(lyTxt, out var ly))
             return Result<MeshConfig>.Fail(
                 "Informe valores numéricos maiores que zero para o comprimento (Lx) e a largura (Ly).");
 
         return Result<MeshConfig>.Ok(new MeshConfig(nelx, nely, lx, ly));
+    }
+
+    internal static bool TryParseQuantidadeElementos(string? texto, out int valor)
+    {
+        // NumberStyles.Integer já ignora espaços nas pontas e trata null sem alocar strings extras.
+        return int.TryParse(texto, NumberStyles.Integer, CultureInfo.InvariantCulture, out valor)
+               && DentroDoLimite(valor);
+    }
+
+    internal static bool TryParseDimensao(string? texto, out double valor)
+    {
+        return TryParseNumero(texto, out valor) && PositivoFinito(valor);
     }
 
     // ------------------------------------------------------------------------
@@ -133,6 +153,10 @@ public static class MeshHelper
         {
             return Result<FileMetadata>.Fail("Sem permissão de acesso ao arquivo selecionado.");
         }
+        catch (FileNotFoundException)
+        {
+            return Result<FileMetadata>.Fail("O arquivo selecionado não foi encontrado no computador.");
+        }
         catch (PathTooLongException)
         {
             return Result<FileMetadata>.Fail("O caminho do arquivo excede o limite suportado pelo sistema.");
@@ -141,7 +165,7 @@ public static class MeshHelper
         {
             return Result<FileMetadata>.Fail($"Não foi possível acessar o arquivo: {ex.Message}");
         }
-        catch (ArgumentException)
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {
             return Result<FileMetadata>.Fail("O caminho informado para o arquivo é inválido.");
         }
@@ -160,48 +184,54 @@ public static class MeshHelper
     ///         <item>Quatro valores, nesta ordem, separados por espaço, vírgula ou ponto e vírgula: <c>60 20 3 1</c></item>
     ///     </list>
     /// </remarks>
-    public static Result<MeshConfig> LerParametrosArquivo(string caminho)
+    public static Result<MeshConfig> LerParametrosArquivo(string? caminho)
     {
+        if (string.IsNullOrWhiteSpace(caminho))
+            return Result<MeshConfig>.Fail("Nenhum caminho de arquivo válido foi informado.");
+
         try
         {
-            var info = new FileInfo(caminho);
+            if (Directory.Exists(caminho))
+                return Result<MeshConfig>.Fail("Pastas não são suportadas. Selecione um arquivo.");
 
-            if (!info.Exists)
-                return Result<MeshConfig>.Fail("O arquivo selecionado não está mais disponível no caminho informado.");
+            // Abre uma única vez e impõe o limite durante a leitura (evita condição de corrida se o arquivo crescer).
+            using var fluxo = new FileStream(caminho, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 4096, FileOptions.SequentialScan);
 
-            if (info.Length == 0)
-                return Result<MeshConfig>.Fail(
-                    "O arquivo selecionado está vazio. Forneça um arquivo com os parâmetros da malha.");
+            var leitura = LerTextoLimitado(fluxo);
+            if (!leitura.Success)
+                return Result<MeshConfig>.Fail(leitura.Error!);
 
-            if (info.Length > TamanhoMaximoArquivoBytes)
-                return Result<MeshConfig>.Fail(
-                    "O arquivo excede o tamanho máximo suportado (10 MB) para leitura de parâmetros.");
-
-            var conteudo = File.ReadAllText(info.FullName);
-
+            var conteudo = leitura.Value!;
             if (string.IsNullOrWhiteSpace(conteudo))
                 return Result<MeshConfig>.Fail("O arquivo selecionado não contém dados válidos.");
 
-            // O caractere nulo ('\0') só aparece em arquivos binários.
-            if (conteudo.Contains('\0'))
-                return Result<MeshConfig>.Fail(
-                    "Formato binário não suportado. Utilize um arquivo de texto estruturado (JSON, chave=valor ou valores delimitados).");
-
             var valores = ExtrairParametros(conteudo);
-            if (valores is null)
+            if (valores is not { } campos)
                 return Result<MeshConfig>.Fail(
                     "Não foi possível identificar os parâmetros (nelx, nely, lx, ly) no arquivo selecionado.");
 
-            // valores = [nelx, nely, lx, ly]
-            return ValidarParametros(valores[0], valores[1], valores[2], valores[3]);
+            return ValidarParametros(campos.Nelx, campos.Nely, campos.Lx, campos.Ly);
         }
         catch (UnauthorizedAccessException)
         {
             return Result<MeshConfig>.Fail("Sem permissão para ler o arquivo selecionado.");
         }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return Result<MeshConfig>.Fail("O arquivo selecionado não está mais disponível no caminho informado.");
+        }
+        catch (PathTooLongException)
+        {
+            return Result<MeshConfig>.Fail("O caminho do arquivo excede o limite suportado pelo sistema.");
+        }
         catch (IOException ex)
         {
             return Result<MeshConfig>.Fail($"Erro de leitura ao processar o arquivo: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            return Result<MeshConfig>.Fail("O caminho informado para o arquivo é inválido.");
         }
     }
 
@@ -218,6 +248,14 @@ public static class MeshHelper
     {
         ArgumentNullException.ThrowIfNull(config);
 
+        if (!DentroDoLimite(config.Nelx) || !DentroDoLimite(config.Nely))
+            throw new ArgumentOutOfRangeException(nameof(config),
+                $"nelx e nely devem ser inteiros entre 1 e {LimiteElementos}.");
+
+        if (!PositivoFinito(config.Lx) || !PositivoFinito(config.Ly))
+            throw new ArgumentOutOfRangeException(nameof(config),
+                "Lx e Ly devem ser valores numéricos maiores que zero.");
+
         var dx = config.Lx / config.Nelx; // largura de um elemento
         var dy = config.Ly / config.Nely; // altura de um elemento
 
@@ -230,15 +268,26 @@ public static class MeshHelper
         modelo.Axes.Add(CriarEixo(AxisPosition.Bottom, "x"));
         modelo.Axes.Add(CriarEixo(AxisPosition.Left, "y"));
 
-        // Grade: linhas verticais e depois horizontais.
-        var grade = CriarLinha(OxyColors.LightGray, 1);
+        // Grade: linhas verticais e depois horizontais em uma única série de segmentos (usa Lx/Ly exatos na borda final).
+        var segmentosGrade = new List<DataPoint>((config.Nelx + 1 + config.Nely + 1) * 2);
         for (var i = 0; i <= config.Nelx; i++)
-            AdicionarSegmento(grade, i * dx, 0, i * dx, config.Ly);
+        {
+            var x = i == config.Nelx ? config.Lx : i * dx;
+            segmentosGrade.Add(new DataPoint(x, 0));
+            segmentosGrade.Add(new DataPoint(x, config.Ly));
+        }
+
         for (var j = 0; j <= config.Nely; j++)
-            AdicionarSegmento(grade, 0, j * dy, config.Lx, j * dy);
+        {
+            var y = j == config.Nely ? config.Ly : j * dy;
+            segmentosGrade.Add(new DataPoint(0, y));
+            segmentosGrade.Add(new DataPoint(config.Lx, y));
+        }
+
+        var grade = new MalhaSegmentSeries(segmentosGrade, OxyColors.LightGray, 1, EdgeRenderingMode.PreferSharpness);
 
         // Contorno: um retângulo, desenhado como uma linha única fechada.
-        var contorno = CriarLinha(OxyColors.Black, 2);
+        var contorno = CriarLinha(OxyColors.Black, 2, 5, EdgeRenderingMode.PreferSharpness);
         contorno.Points.Add(new DataPoint(0, 0));
         contorno.Points.Add(new DataPoint(config.Lx, 0));
         contorno.Points.Add(new DataPoint(config.Lx, config.Ly));
@@ -246,17 +295,24 @@ public static class MeshHelper
         contorno.Points.Add(new DataPoint(0, 0));
 
         // Engaste: linha grossa na borda esquerda.
-        var engaste = CriarLinha(OxyColors.Firebrick, 5);
-        AdicionarSegmento(engaste, 0, 0, 0, config.Ly);
+        var engaste = CriarLinha(OxyColors.Firebrick, 5, 2, EdgeRenderingMode.PreferSharpness);
+        engaste.Points.Add(new DataPoint(0, 0));
+        engaste.Points.Add(new DataPoint(0, config.Ly));
 
-        // Hachuras: tracinhos inclinados para fora da borda esquerda (símbolo de apoio fixo).
-        var hachuras = CriarLinha(OxyColors.Firebrick, 1.5);
+        // Hachuras: tracinhos inclinados a 45° na borda esquerda (mesmo comprimento em X e Y pela escala 1:1).
         var quantidade = Math.Min(config.Nely, MaxHachuras);
+        var passoHachura = config.Ly / quantidade;
+        var tamanhoHachura = Math.Min(config.Lx, config.Ly) * 0.03;
+        var segmentosHachuras = new List<DataPoint>((quantidade + 1) * 2);
         for (var k = 0; k <= quantidade; k++)
         {
-            var y = k * config.Ly / quantidade;
-            AdicionarSegmento(hachuras, 0, y, -config.Lx * 0.02, y - config.Ly * 0.02);
+            var y = k == quantidade ? config.Ly : k * passoHachura;
+            segmentosHachuras.Add(new DataPoint(0, y));
+            segmentosHachuras.Add(new DataPoint(-tamanhoHachura, y - tamanhoHachura));
         }
+
+        var hachuras = new MalhaSegmentSeries(segmentosHachuras, OxyColors.Firebrick, 1.5,
+            EdgeRenderingMode.PreferGeometricAccuracy);
 
         // A ordem define o que fica por cima: a grade fica no fundo.
         modelo.Series.Add(grade);
@@ -275,29 +331,34 @@ public static class MeshHelper
 
     private static bool DentroDoLimite(int quantidade)
     {
-        return quantidade >= 1 && quantidade <= LimiteElementos;
+        return quantidade is >= 1 and <= LimiteElementos;
     }
 
     private static bool PositivoFinito(double valor)
     {
-        return valor > 0 && !double.IsNaN(valor) && !double.IsInfinity(valor);
+        return valor > 0 && double.IsFinite(valor);
     }
 
-    // Troca vírgula por ponto e converte usando ponto decimal, independente do idioma do Windows.
+    // Troca vírgula por ponto (quando existir) e converte usando ponto decimal, independente do idioma do Windows.
     private static bool TryParseNumero(string? texto, out double valor)
     {
-        var normalizado = (texto ?? "").Trim().Replace(',', '.');
+        if (string.IsNullOrWhiteSpace(texto))
+        {
+            valor = 0;
+            return false;
+        }
+
+        var normalizado = texto.Contains(',') ? texto.Replace(',', '.') : texto;
         return double.TryParse(normalizado, NumberStyles.Float, CultureInfo.InvariantCulture, out valor);
     }
 
     // Transforma bytes em texto legível. Ex.: 2500000 -> "2,38 MB (2.500.000 bytes)".
     private static string FormatarTamanho(long bytes)
     {
-        string[] unidades = ["B", "KB", "MB", "GB", "TB"];
         double valor = bytes;
         var posicao = 0;
 
-        while (valor >= 1024 && posicao < unidades.Length - 1)
+        while (valor >= 1024 && posicao < UnidadesTamanho.Length - 1)
         {
             valor /= 1024;
             posicao++;
@@ -305,22 +366,98 @@ public static class MeshHelper
 
         var cultura = CultureInfo.CurrentCulture;
         if (posicao == 0)
-            return $"{valor.ToString("N0", cultura)} {unidades[posicao]}";
+            return $"{valor.ToString("N0", cultura)} {UnidadesTamanho[posicao]}";
 
-        return $"{valor.ToString("N2", cultura)} {unidades[posicao]} ({bytes.ToString("N0", cultura)} bytes)";
+        return $"{valor.ToString("N2", cultura)} {UnidadesTamanho[posicao]} ({bytes.ToString("N0", cultura)} bytes)";
+    }
+
+    // ---- Leitura segura do arquivo ----
+
+    private static Result<string> LerTextoLimitado(FileStream fluxo)
+    {
+        if (fluxo.CanSeek)
+        {
+            if (fluxo.Length == 0)
+                return Result<string>.Fail(MensagemArquivoVazio);
+            if (fluxo.Length > TamanhoMaximoArquivoBytes)
+                return Result<string>.Fail(MensagemArquivoGrande);
+        }
+
+        var tamanhoEstimado = fluxo.CanSeek ? (int)fluxo.Length : 4096;
+        using var memoria = new MemoryStream(Math.Min(tamanhoEstimado, TamanhoBufferLeitura));
+        var buffer = new byte[Math.Clamp(tamanhoEstimado, 4096, TamanhoBufferLeitura)];
+        var primeiroBloco = true;
+        var temBomMultibyte = false;
+
+        while (true)
+        {
+            // No primeiro bloco, lê ao menos 4 bytes (quando disponíveis) para identificar BOM UTF-16/UTF-32.
+            var lidos = primeiroBloco
+                ? fluxo.ReadAtLeast(buffer, 4, throwOnEndOfStream: false)
+                : fluxo.Read(buffer);
+
+            if (lidos == 0)
+                break;
+
+            if (memoria.Length + lidos > TamanhoMaximoArquivoBytes)
+                return Result<string>.Fail(MensagemArquivoGrande);
+
+            var trecho = buffer.AsSpan(0, lidos);
+            if (primeiroBloco)
+            {
+                primeiroBloco = false;
+                temBomMultibyte = TemBomMultibyte(trecho);
+            }
+
+            // Rejeita arquivos binários (byte 0x00) logo no primeiro bloco, antes de alocar o buffer completo.
+            if (!temBomMultibyte && trecho.Contains((byte)0))
+                return Result<string>.Fail(MensagemFormatoBinario);
+
+            if (memoria.Length == 0 && fluxo.CanSeek && tamanhoEstimado > memoria.Capacity)
+                memoria.Capacity = tamanhoEstimado;
+
+            memoria.Write(trecho);
+        }
+
+        if (memoria.Length == 0)
+            return Result<string>.Fail(MensagemArquivoVazio);
+
+        if (!temBomMultibyte)
+        {
+            var bytes = memoria.GetBuffer().AsSpan(0, (int)memoria.Length);
+            if (bytes.StartsWith(Encoding.UTF8.Preamble))
+                bytes = bytes[Encoding.UTF8.Preamble.Length..];
+
+            return Result<string>.Ok(Encoding.UTF8.GetString(bytes));
+        }
+
+        memoria.Position = 0;
+        using var leitor = new StreamReader(memoria, detectEncodingFromByteOrderMarks: true);
+        var conteudo = leitor.ReadToEnd();
+
+        if (conteudo.Contains('\0'))
+            return Result<string>.Fail(MensagemFormatoBinario);
+
+        return Result<string>.Ok(conteudo);
+    }
+
+    private static bool TemBomMultibyte(ReadOnlySpan<byte> bytes)
+    {
+        // UTF-16 LE (FF FE), UTF-16 BE (FE FF), UTF-32 LE (FF FE 00 00) e UTF-32 BE (00 00 FE FF).
+        return (bytes.Length >= 2 && ((bytes[0] == 0xFF && bytes[1] == 0xFE) || (bytes[0] == 0xFE && bytes[1] == 0xFF)))
+               || (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF);
     }
 
     // ---- Extração dos parâmetros do texto do arquivo ----
-    // Todas devolvem um vetor [nelx, nely, lx, ly] (como texto) ou null se o formato não bater.
 
     // Tenta os três formatos, na ordem: JSON, chave=valor, valores delimitados.
-    private static string[]? ExtrairParametros(string conteudo)
+    private static ParametrosTexto? ExtrairParametros(string conteudo)
     {
-        var texto = conteudo.Trim();
+        var texto = conteudo.AsSpan().Trim();
 
         if (texto.StartsWith('{'))
         {
-            var viaJson = LerJson(texto);
+            var viaJson = LerJson(conteudo);
             if (viaJson is not null)
                 return viaJson;
         }
@@ -328,7 +465,7 @@ public static class MeshHelper
         return LerChaveValor(texto) ?? LerDelimitado(texto);
     }
 
-    private static string[]? LerJson(string json)
+    private static ParametrosTexto? LerJson(string json)
     {
         try
         {
@@ -336,11 +473,23 @@ public static class MeshHelper
             if (documento.RootElement.ValueKind != JsonValueKind.Object)
                 return null;
 
-            var mapa = NovoMapa();
+            var campos = new ParametrosTexto();
             foreach (var propriedade in documento.RootElement.EnumerateObject())
-                mapa[propriedade.Name] = propriedade.Value.ToString();
+            {
+                if (!EhChaveParametro(propriedade.Name))
+                    continue;
 
-            return MapaParaVetor(mapa);
+                // Evita converter objetos/vetores gigantes para string; só números e textos podem ser válidos.
+                var valorTexto = propriedade.Value.ValueKind switch
+                {
+                    JsonValueKind.Number => propriedade.Value.GetRawText(),
+                    JsonValueKind.String => propriedade.Value.GetString() ?? string.Empty,
+                    _ => string.Empty
+                };
+                campos.DefinirSeConhecida(propriedade.Name, valorTexto);
+            }
+
+            return campos.Completo ? campos : null;
         }
         catch (JsonException)
         {
@@ -349,91 +498,151 @@ public static class MeshHelper
     }
 
     // Aceita "nelx=60", "nelx: 60" e vários por linha separados por ";".
-    private static string[]? LerChaveValor(string texto)
+    private static ParametrosTexto? LerChaveValor(ReadOnlySpan<char> texto)
     {
-        var mapa = NovoMapa();
-        var trechos = texto.Split(['\r', '\n', ';'],
-            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        foreach (var trecho in trechos)
+        var campos = new ParametrosTexto();
+        foreach (var linhaBruta in texto.EnumerateLines())
         {
-            if (EhComentario(trecho))
+            // Descarta a linha de comentário inteira antes de dividir por ";".
+            var linha = linhaBruta.Trim();
+            if (linha.IsEmpty || EhComentario(linha))
                 continue;
 
-            var posicaoSeparador = trecho.IndexOfAny(['=', ':']);
-            if (posicaoSeparador <= 0)
-                continue;
+            var restante = linha;
+            while (!restante.IsEmpty)
+            {
+                var fimTrecho = restante.IndexOf(';');
+                var trecho = (fimTrecho < 0 ? restante : restante[..fimTrecho]).Trim();
+                restante = fimTrecho < 0 ? default : restante[(fimTrecho + 1)..];
 
-            var chave = trecho[..posicaoSeparador].Trim();
-            var valor = trecho[(posicaoSeparador + 1)..].Trim();
-            mapa[chave] = valor;
+                var posicaoSeparador = trecho.IndexOfAny('=', ':');
+                if (posicaoSeparador <= 0)
+                    continue;
+
+                var chave = trecho[..posicaoSeparador].Trim();
+                if (!EhChaveParametro(chave))
+                    continue;
+
+                var valor = trecho[(posicaoSeparador + 1)..].Trim();
+                campos.DefinirSeConhecida(chave, valor.ToString());
+            }
         }
 
-        return MapaParaVetor(mapa);
+        return campos.Completo ? campos : null;
     }
 
     // Aceita exatamente quatro valores, na ordem nelx, nely, lx, ly.
-    private static string[]? LerDelimitado(string texto)
+    private static ParametrosTexto? LerDelimitado(ReadOnlySpan<char> texto)
     {
-        var linhasUteis = new List<string>();
-        var linhas = texto.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        // Descobre se alguma linha útil usa ";" (mais de 4 linhas com conteúdo já indica excesso de valores).
+        var usaPontoEVirgula = false;
+        var linhasComConteudo = 0;
+        foreach (var linhaBruta in texto.EnumerateLines())
+        {
+            var linha = linhaBruta.Trim();
+            if (linha.IsEmpty || EhComentario(linha))
+                continue;
 
-        foreach (var linha in linhas)
-            if (!EhComentario(linha))
-                linhasUteis.Add(linha);
+            if (!linha.ContainsAnyExcept(TodosSeparadores))
+                continue;
 
-        if (linhasUteis.Count == 0)
+            if (linha.Contains(';'))
+                usaPontoEVirgula = true;
+
+            if (++linhasComConteudo > 4)
+                return null;
+        }
+
+        if (linhasComConteudo == 0)
             return null;
 
-        var tudo = string.Join(' ', linhasUteis);
+        var campos = new ParametrosTexto();
+        var encontrados = 0;
+        foreach (var linhaBruta in texto.EnumerateLines())
+        {
+            var linha = linhaBruta.Trim();
+            if (linha.IsEmpty || EhComentario(linha))
+                continue;
 
-        // Com ";" no texto, só ele separa os valores (assim "1,5" continua sendo um número).
-        var separadores = tudo.Contains(';') ? new[] { ';' } : new[] { ' ', '\t', ',' };
-        var valores = tudo.Split(separadores, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            // Com ";" no texto, só ele e as quebras de linha separam os valores (assim "1,5" continua sendo um número).
+            var restante = linha;
+            while (!restante.IsEmpty)
+            {
+                var pos = usaPontoEVirgula
+                    ? restante.IndexOf(';')
+                    : restante.IndexOfAny(SeparadoresPadrao);
+                var trecho = (pos < 0 ? restante : restante[..pos]).Trim();
+                restante = pos < 0 ? default : restante[(pos + 1)..];
 
-        return valores.Length == 4 ? valores : null;
+                if (trecho.IsEmpty)
+                    continue;
+                if (encontrados == 4)
+                    return null;
+
+                campos.DefinirPorIndice(encontrados++, trecho.ToString());
+            }
+        }
+
+        return encontrados == 4 ? campos : null;
     }
 
-    // Dicionário que ignora maiúsculas/minúsculas: "NELX" e "nelx" são a mesma chave.
-    private static Dictionary<string, string> NovoMapa()
+    private static bool EhChaveParametro(ReadOnlySpan<char> chave)
     {
-        return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        return chave.Equals("nelx", StringComparison.OrdinalIgnoreCase)
+               || chave.Equals("nely", StringComparison.OrdinalIgnoreCase)
+               || chave.Equals("lx", StringComparison.OrdinalIgnoreCase)
+               || chave.Equals("ly", StringComparison.OrdinalIgnoreCase);
     }
 
-    // Pega as quatro chaves do dicionário; se alguma faltar, devolve null.
-    private static string[]? MapaParaVetor(Dictionary<string, string> mapa)
-    {
-        if (mapa.TryGetValue("nelx", out var nelx) &&
-            mapa.TryGetValue("nely", out var nely) &&
-            mapa.TryGetValue("lx", out var lx) &&
-            mapa.TryGetValue("ly", out var ly))
-            return [nelx, nely, lx, ly];
-
-        return null;
-    }
-
-    private static bool EhComentario(string linha)
+    private static bool EhComentario(ReadOnlySpan<char> linha)
     {
         return linha.StartsWith('#') || linha.StartsWith("//", StringComparison.Ordinal);
     }
 
+    private struct ParametrosTexto
+    {
+        public string? Nelx;
+        public string? Nely;
+        public string? Lx;
+        public string? Ly;
+
+        public readonly bool Completo => Nelx is not null && Nely is not null && Lx is not null && Ly is not null;
+
+        public void DefinirSeConhecida(ReadOnlySpan<char> chave, string valor)
+        {
+            if (chave.Equals("nelx", StringComparison.OrdinalIgnoreCase)) Nelx = valor;
+            else if (chave.Equals("nely", StringComparison.OrdinalIgnoreCase)) Nely = valor;
+            else if (chave.Equals("lx", StringComparison.OrdinalIgnoreCase)) Lx = valor;
+            else if (chave.Equals("ly", StringComparison.OrdinalIgnoreCase)) Ly = valor;
+        }
+
+        public void DefinirPorIndice(int indice, string valor)
+        {
+            switch (indice)
+            {
+                case 0: Nelx = valor; break;
+                case 1: Nely = valor; break;
+                case 2: Lx = valor; break;
+                case 3: Ly = valor; break;
+            }
+        }
+    }
+
     // ---- Peças do gráfico ----
 
-    private static LineSeries CriarLinha(OxyColor cor, double espessura)
+    private static LineSeries CriarLinha(OxyColor cor, double espessura, int capacidadePontos,
+        EdgeRenderingMode modoRenderizacao = EdgeRenderingMode.Automatic)
     {
-        return new LineSeries { Color = cor, StrokeThickness = espessura };
+        return new LineSeries
+        {
+            Color = cor,
+            StrokeThickness = espessura,
+            EdgeRenderingMode = modoRenderizacao,
+            Points = { Capacity = capacidadePontos }
+        };
     }
 
-    // Adiciona um segmento (dois pontos) e um "ponto indefinido" que corta a linha,
-    // para o segmento seguinte não ficar ligado a este.
-    private static void AdicionarSegmento(LineSeries linha, double x1, double y1, double x2, double y2)
-    {
-        linha.Points.Add(new DataPoint(x1, y1));
-        linha.Points.Add(new DataPoint(x2, y2));
-        linha.Points.Add(DataPoint.Undefined);
-    }
-
-    private static LinearAxis CriarEixo(AxisPosition posicao, string titulo)
+    internal static LinearAxis CriarEixo(AxisPosition posicao, string titulo)
     {
         return new LinearAxis
         {

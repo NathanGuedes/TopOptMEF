@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -19,7 +18,7 @@ public partial class MainWindow : Window
     private const string NelyPadrao = "10";
     private const string LxPadrao = "3,0";
     private const string LyPadrao = "1,0";
-    private const int LimiteElementosUi = 500;
+    private const double RaioSelecaoNoPx = 10.0;
 
     // Constantes de tema sincronizadas com MainWindow.xaml
     private static readonly Brush VerdeFoco = CriarBrush("#1E5631");
@@ -43,6 +42,9 @@ public partial class MainWindow : Window
     private bool _processandoParametros;
     private bool _processandoArquivo;
     private string _resumoGraficoAtual = string.Empty;
+    private MalhaNodeSeries? _serieNosAtual;
+    private MeshConfig? _configGradeAtual;
+    private NoSelecionado? _noSelecionado;
     private UndoSnapshot? _ultimoUndo;
 
     /// <summary>
@@ -136,129 +138,106 @@ public partial class MainWindow : Window
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = Keyboard.Modifiers;
 
-        if (key == Key.F1 && mods == ModifierKeys.None)
+        if (mods == ModifierKeys.None)
         {
-            e.Handled = true;
-            AbrirAjuda(abrirAbaFormatos: false);
-            return;
-        }
-
-        if (key == Key.F1 && mods == ModifierKeys.Shift)
-        {
-            e.Handled = true;
-            AbrirAjuda(abrirAbaFormatos: true);
-            return;
-        }
-
-        if ((key == Key.F2 && mods == ModifierKeys.None) ||
-            (mods == ModifierKeys.Control && (key == Key.D1 || key == Key.NumPad1)))
-        {
-            e.Handled = true;
-            IrParaAbaParametros(focarCampo: true);
-            return;
-        }
-
-        if ((key == Key.F3 && mods == ModifierKeys.None) ||
-            (mods == ModifierKeys.Control && (key == Key.D2 || key == Key.NumPad2)))
-        {
-            e.Handled = true;
-            IrParaAbaArquivo(focarAcaoPrincipal: true);
-            return;
-        }
-
-        if ((key == Key.F4 && mods == ModifierKeys.None) ||
-            (key == Key.O && mods == ModifierKeys.Control))
-        {
-            e.Handled = true;
-            SelecionarOuSubstituirArquivoGlobal();
-            return;
-        }
-
-        if ((key == Key.F5 && mods == ModifierKeys.None) ||
-            (key == Key.Enter && mods == ModifierKeys.Control))
-        {
-            e.Handled = true;
-            GerarMalhaAbaAtiva();
-            return;
-        }
-
-        if (key == Key.F6 && mods == ModifierKeys.None)
-        {
-            e.Handled = true;
-            AlternarFocoPainelGrafico();
-            return;
-        }
-
-        if (key == Key.F8 && mods == ModifierKeys.None)
-        {
-            e.Handled = true;
-            if (BtnLimparMalha.IsEnabled)
-                ExecutarLimparMalha();
-            return;
-        }
-
-        if (key == Key.Delete && mods == (ModifierKeys.Control | ModifierKeys.Shift))
-        {
-            if (_arquivoSelecionado is not null && BtnRemoverArquivo.IsEnabled)
+            switch (key)
             {
-                e.Handled = true;
-                ExecutarRemoverArquivo();
+                case Key.F1:
+                    e.Handled = true;
+                    AbrirAjuda(abrirAbaFormatos: false);
+                    return;
+
+                case Key.F5:
+                    e.Handled = true;
+                    GerarMalhaAbaAtiva();
+                    return;
+
+                case Key.Escape:
+                    if (_noSelecionado is not null)
+                    {
+                        e.Handled = true;
+                        DefinirNoSelecionado(null);
+                    }
+                    else if (PlotView.IsKeyboardFocusWithin)
+                    {
+                        e.Handled = true;
+                        FocarPainelAtivo();
+                    }
+                    else if (OcultarBannersVisiveis())
+                    {
+                        e.Handled = true;
+                    }
+
+                    return;
             }
 
             return;
         }
 
-        if (key == Key.R && mods == (ModifierKeys.Control | ModifierKeys.Shift))
-        {
-            e.Handled = true;
-            RestaurarParametrosPadrao();
+        if (mods != ModifierKeys.Control)
             return;
-        }
 
-        // Ctrl+Z: desfaz limpeza/remoção quando não há edição pendente no TextBox focado.
-        if (key == Key.Z && mods == ModifierKeys.Control && _ultimoUndo is not null &&
-            !(Keyboard.FocusedElement is TextBox caixaFocada && caixaFocada.CanUndo))
+        switch (key)
         {
-            e.Handled = true;
-            DesfazerUltimaLimpeza();
-            return;
-        }
+            case Key.D1:
+            case Key.NumPad1:
+                e.Handled = true;
+                IrParaAbaParametros(focarCampo: true);
+                break;
 
-        if (mods == ModifierKeys.Control)
-        {
-            if (key == Key.OemPlus || key == Key.Add)
-            {
+            case Key.D2:
+            case Key.NumPad2:
+                e.Handled = true;
+                IrParaAbaArquivo(focarAcaoPrincipal: true);
+                break;
+
+            case Key.O:
+                e.Handled = true;
+                SelecionarOuSubstituirArquivoGlobal();
+                break;
+
+            case Key.L:
+                if (BtnLimparMalha.IsEnabled || BtnLimparMalhaParametros.IsEnabled)
+                {
+                    e.Handled = true;
+                    ExecutarLimparMalhaAtiva();
+                }
+
+                break;
+
+            case Key.N:
+                if (BtnExibirNos.IsEnabled)
+                {
+                    e.Handled = true;
+                    DefinirExibicaoNos(BtnExibirNos.IsChecked != true);
+                }
+
+                break;
+
+            // Ctrl+Z: desfaz limpeza/remoção quando não há edição pendente no TextBox focado.
+            case Key.Z when _ultimoUndo is not null &&
+                            !(Keyboard.FocusedElement is TextBox caixaFocada && caixaFocada.CanUndo):
+                e.Handled = true;
+                DesfazerUltimaLimpeza();
+                break;
+
+            case Key.OemPlus:
+            case Key.Add:
                 e.Handled = true;
                 ZoomGrafico(1.25);
-                return;
-            }
+                break;
 
-            if (key == Key.OemMinus || key == Key.Subtract)
-            {
+            case Key.OemMinus:
+            case Key.Subtract:
                 e.Handled = true;
                 ZoomGrafico(0.8);
-                return;
-            }
+                break;
 
-            if (key == Key.D0 || key == Key.NumPad0)
-            {
+            case Key.D0:
+            case Key.NumPad0:
                 e.Handled = true;
                 ResetarZoomGrafico();
-                return;
-            }
-        }
-
-        if (key == Key.Escape && mods == ModifierKeys.None)
-        {
-            if (PlotView.IsKeyboardFocusWithin)
-            {
-                e.Handled = true;
-                FocarPainelAtivo();
-                return;
-            }
-
-            if (OcultarBannersVisiveis())
-                e.Handled = true;
+                break;
         }
     }
 
@@ -269,6 +248,37 @@ public partial class MainWindow : Window
     private async void BtnGerarMalhaParametros_Click(object sender, RoutedEventArgs e)
     {
         await GerarMalhaParametrosAsync();
+    }
+
+    private void BtnLimparMalhaParametros_Click(object sender, RoutedEventArgs e)
+    {
+        ExecutarLimparMalhaParametros();
+    }
+
+    private void ExecutarLimparMalhaParametros()
+    {
+        if (!_ultimaMalhaVeioDeParametros || PlotView.Model is null || _processandoParametros)
+            return;
+
+        DefinirNoSelecionado(null, invalidar: false);
+        RegistrarUndo(CriarSnapshotUndo("Malha removida."));
+
+        PlotView.Model = null;
+        _temMalhaCarregada = false;
+        _malhaMshCarregada = false;
+        _ultimaMalhaVeioDeParametros = false;
+        _resumoGraficoAtual = string.Empty;
+        LimparEstadoNos(desligarChave: true);
+
+        AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Oculto, null);
+        AtualizarEstadoGraficoEMenus();
+        AtualizarStatusGlobal("Malha removida (Ctrl+Z para desfazer).");
+
+        if (AbasLaterais.SelectedItem == TabParametros)
+        {
+            TxtNelx.Focus();
+            TxtNelx.SelectAll();
+        }
     }
 
     private async Task GerarMalhaParametrosAsync()
@@ -300,6 +310,7 @@ public partial class MainWindow : Window
 
             var modelo = MeshHelper.CriarModeloMalha(validacao.Value);
             ConfigurarApresentacaoModelo(modelo);
+            PrepararNosParaModelo(modelo, serieNos: null, configGrade: validacao.Value);
             PlotView.Model = modelo;
             _temMalhaCarregada = false;
             _malhaMshCarregada = false;
@@ -309,7 +320,6 @@ public partial class MainWindow : Window
                 $"Malha {validacao.Value.Nelx} × {validacao.Value.Nely} ({validacao.Value.Lx:G4} × {validacao.Value.Ly:G4})";
 
             AtualizarEstadoGraficoEMenus();
-            AgendarEnquadramentoGrafico();
 
             AtualizarBannerStatus(BannerStatusParametros, ProgressParametros, TxtStatusParametros, StatusTipo.Sucesso,
                 "Malha gerada.");
@@ -334,25 +344,25 @@ public partial class MainWindow : Window
     {
         TextBox? primeiroInvalido = null;
 
-        if (!ValidarInteiroLimite(TxtNelx.Text))
+        if (!MeshHelper.TryParseQuantidadeElementos(TxtNelx.Text, out _))
         {
             TxtNelx.Tag = "Error";
             primeiroInvalido ??= TxtNelx;
         }
 
-        if (!ValidarInteiroLimite(TxtNely.Text))
+        if (!MeshHelper.TryParseQuantidadeElementos(TxtNely.Text, out _))
         {
             TxtNely.Tag = "Error";
             primeiroInvalido ??= TxtNely;
         }
 
-        if (!ValidarNumeroPositivo(TxtLx.Text))
+        if (!MeshHelper.TryParseDimensao(TxtLx.Text, out _))
         {
             TxtLx.Tag = "Error";
             primeiroInvalido ??= TxtLx;
         }
 
-        if (!ValidarNumeroPositivo(TxtLy.Text))
+        if (!MeshHelper.TryParseDimensao(TxtLy.Text, out _))
         {
             TxtLy.Tag = "Error";
             primeiroInvalido ??= TxtLy;
@@ -363,19 +373,6 @@ public partial class MainWindow : Window
             primeiroInvalido.Focus();
             primeiroInvalido.SelectAll();
         }
-    }
-
-    private static bool ValidarInteiroLimite(string? texto)
-    {
-        return int.TryParse((texto ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var valor) &&
-               valor >= 1 && valor <= LimiteElementosUi;
-    }
-
-    private static bool ValidarNumeroPositivo(string? texto)
-    {
-        var normalizado = (texto ?? "").Trim().Replace(',', '.');
-        return double.TryParse(normalizado, NumberStyles.Float, CultureInfo.InvariantCulture, out var valor) &&
-               valor > 0 && !double.IsNaN(valor) && !double.IsInfinity(valor);
     }
 
     private void RestaurarParametrosPadrao()
@@ -425,13 +422,7 @@ public partial class MainWindow : Window
         if (_arquivoSelecionado is null)
             return;
 
-        RegistrarUndo(new UndoSnapshot(
-            _arquivoSelecionado,
-            _temMalhaCarregada,
-            _malhaMshCarregada,
-            PlotView.Model,
-            _resumoGraficoAtual,
-            "Arquivo removido."));
+        RegistrarUndo(CriarSnapshotUndo("Arquivo removido."));
 
         LimparEstadoArquivo();
         AtualizarEstadoGraficoEMenus();
@@ -445,22 +436,17 @@ public partial class MainWindow : Window
     {
         if (_temMalhaCarregada || _arquivoSelecionado is not null)
         {
-            RegistrarUndo(new UndoSnapshot(
-                _arquivoSelecionado,
-                _temMalhaCarregada,
-                _malhaMshCarregada,
-                PlotView.Model,
-                _resumoGraficoAtual,
-                "Malha removida."));
+            DefinirNoSelecionado(null, invalidar: false);
+            RegistrarUndo(CriarSnapshotUndo("Malha removida."));
         }
 
         PlotView.Model = null;
-        PlotView.InvalidatePlot(true);
         _temMalhaCarregada = false;
         _malhaMshCarregada = false;
         _ultimaMalhaVeioDeParametros = false;
         _resumoGraficoAtual = string.Empty;
         BtnLimparMalha.IsEnabled = false;
+        LimparEstadoNos(desligarChave: true);
 
         LimparEstadoArquivo();
         AtualizarEstadoGraficoEMenus();
@@ -515,12 +501,23 @@ public partial class MainWindow : Window
             AtualizarStatusGlobal("Processando arquivo...", expirar: false);
 
             var caminho = _arquivoSelecionado.FullPath;
+            var nomeArquivo = _arquivoSelecionado.Name;
 
             if (caminho.EndsWith(".msh", StringComparison.OrdinalIgnoreCase))
             {
-                var leitura = await Task.Run(() => MshParser.Ler(caminho));
+                // Leitura, montagem do PlotModel e vetor compacto de nós (OxyPlot puro) rodam fora da thread de UI.
+                var (leitura, modeloMsh, serieNosMsh) = await Task.Run(() =>
+                {
+                    var resultadoLeitura = MshParser.Ler(caminho);
+                    if (!resultadoLeitura.Success || resultadoLeitura.Value is null)
+                        return (resultadoLeitura, (PlotModel?)null, (MalhaNodeSeries?)null);
 
-                if (!leitura.Success || leitura.Value is null)
+                    var modelo = MshParser.CriarModelo(resultadoLeitura.Value, nomeArquivo);
+                    var serieNos = MalhaNodeSeries.CriarDeMalhaMsh(resultadoLeitura.Value.Nos);
+                    return (resultadoLeitura, modelo, serieNos);
+                });
+
+                if (!leitura.Success || leitura.Value is null || modeloMsh is null || serieNosMsh is null)
                 {
                     var erroMsh = leitura.Error ?? "Erro ao ler arquivo .msh.";
                     AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Erro,
@@ -529,8 +526,8 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                var modeloMsh = MshParser.CriarModelo(leitura.Value, _arquivoSelecionado.Name);
                 ConfigurarApresentacaoModelo(modeloMsh);
+                PrepararNosParaModelo(modeloMsh, serieNosMsh, configGrade: null);
                 PlotView.Model = modeloMsh;
                 _temMalhaCarregada = true;
                 _malhaMshCarregada = true;
@@ -539,7 +536,6 @@ public partial class MainWindow : Window
                     $"{_arquivoSelecionado.Name} ({leitura.Value.Nos.Count} nós, {leitura.Value.Elementos.Count} elementos)";
 
                 AtualizarEstadoGraficoEMenus();
-                AgendarEnquadramentoGrafico();
 
                 AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Sucesso,
                     "Malha carregada.");
@@ -559,6 +555,7 @@ public partial class MainWindow : Window
 
             var modeloArq = MeshHelper.CriarModeloMalha(resultado.Value);
             ConfigurarApresentacaoModelo(modeloArq);
+            PrepararNosParaModelo(modeloArq, serieNos: null, configGrade: resultado.Value);
             PlotView.Model = modeloArq;
             _temMalhaCarregada = true;
             _malhaMshCarregada = false;
@@ -567,7 +564,6 @@ public partial class MainWindow : Window
                 $"{_arquivoSelecionado.Name} ({resultado.Value.Nelx} × {resultado.Value.Nely} elementos)";
 
             AtualizarEstadoGraficoEMenus();
-            AgendarEnquadramentoGrafico();
 
             AtualizarBannerStatus(BannerStatusArquivo, ProgressArquivo, TxtStatusArquivo, StatusTipo.Sucesso,
                 "Malha gerada.");
@@ -731,15 +727,48 @@ public partial class MainWindow : Window
         else
             LimparEstadoArquivo();
 
-        PlotView.Model = snapshot.ModeloGrafico;
+        _serieNosAtual = snapshot.ModeloGrafico?.Series.OfType<MalhaNodeSeries>().FirstOrDefault();
+        _configGradeAtual = snapshot.ConfigGrade;
+        DefinirNoSelecionado(null, invalidar: false);
+
+        if (snapshot.ModeloGrafico is not null)
+        {
+            var adicionouSerie = false;
+            var exibirNos = BtnExibirNos.IsChecked == true;
+            if (_serieNosAtual is null && exibirNos && _configGradeAtual is not null)
+            {
+                _serieNosAtual = MalhaNodeSeries.CriarDeGrade(_configGradeAtual);
+                snapshot.ModeloGrafico.Series.Add(_serieNosAtual);
+                adicionouSerie = true;
+            }
+
+            if (_serieNosAtual is not null)
+                _serieNosAtual.IsVisible = exibirNos;
+
+            if (ReferenceEquals(PlotView.Model, snapshot.ModeloGrafico))
+            {
+                snapshot.ModeloGrafico.ResetAllAxes();
+                PlotView.InvalidatePlot(adicionouSerie);
+            }
+            else
+            {
+                snapshot.ModeloGrafico.ResetAllAxes();
+                PlotView.Model = snapshot.ModeloGrafico;
+            }
+        }
+        else
+        {
+            PlotView.Model = null;
+            LimparEstadoNos(desligarChave: true);
+        }
+
         _temMalhaCarregada = snapshot.TemMalhaCarregada;
         _malhaMshCarregada = snapshot.MalhaMshCarregada;
+        _ultimaMalhaVeioDeParametros = snapshot.UltimaMalhaVeioDeParametros;
         _resumoGraficoAtual = snapshot.DescricaoStatusGrafico;
         BtnLimparMalha.IsEnabled = !_processandoArquivo && _temMalhaCarregada;
 
         AtualizarEstadoGraficoEMenus();
-        if (PlotView.Model is not null)
-            AgendarEnquadramentoGrafico();
         AtualizarStatusGlobal("Restaurado.");
 
         if (AbasLaterais.SelectedItem == TabArquivo)
@@ -851,6 +880,164 @@ public partial class MainWindow : Window
         CardGrafico.BorderBrush = Brushes.Transparent;
     }
 
+    private void BtnExibirNos_Click(object sender, RoutedEventArgs e)
+    {
+        DefinirExibicaoNos(BtnExibirNos.IsChecked == true);
+    }
+
+    private void MenuExibirNos_Click(object sender, RoutedEventArgs e)
+    {
+        DefinirExibicaoNos(MenuExibirNos.IsChecked);
+    }
+
+    private void DefinirExibicaoNos(bool ativo)
+    {
+        BtnExibirNos.IsChecked = ativo;
+        MenuExibirNos.IsChecked = ativo;
+        AplicarExibicaoNos(ativo);
+    }
+
+    private void PlotView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (BtnExibirNos.IsChecked != true || _serieNosAtual is null || PlotView.Model is null ||
+            Keyboard.Modifiers != ModifierKeys.None)
+            return;
+
+        var pos = e.GetPosition(PlotView);
+        if (!PlotView.Model.PlotArea.Contains(pos.X, pos.Y))
+            return;
+
+        PlotView.Focus();
+        e.Handled = true;
+
+        if (_serieNosAtual.TentarEncontrarNoMaisProximo(new ScreenPoint(pos.X, pos.Y), RaioSelecaoNoPx, out var no))
+        {
+            if (_noSelecionado is { } atual && atual.Id == no.Id)
+                DefinirNoSelecionado(null);
+            else
+                DefinirNoSelecionado(no);
+        }
+        else if (_noSelecionado is not null)
+        {
+            DefinirNoSelecionado(null);
+        }
+    }
+
+    private void PrepararNosParaModelo(PlotModel modelo, MalhaNodeSeries? serieNos, MeshConfig? configGrade)
+    {
+        DefinirNoSelecionado(null, invalidar: false);
+        _serieNosAtual = serieNos;
+        _configGradeAtual = configGrade;
+
+        var exibir = BtnExibirNos.IsChecked == true;
+        if (_serieNosAtual is null && exibir && _configGradeAtual is not null)
+            _serieNosAtual = MalhaNodeSeries.CriarDeGrade(_configGradeAtual);
+
+        if (_serieNosAtual is not null)
+        {
+            _serieNosAtual.IsVisible = exibir;
+            modelo.Series.Add(_serieNosAtual);
+        }
+    }
+
+    private void AplicarExibicaoNos(bool ativo)
+    {
+        var modelo = PlotView.Model;
+        if (modelo is null)
+            return;
+
+        var adicionouSerie = false;
+        if (ativo)
+        {
+            // Para malhas paramétricas, constrói os vetores de nós só quando o usuário liga a chave pela primeira vez.
+            if (_serieNosAtual is null && _configGradeAtual is not null)
+            {
+                _serieNosAtual = MalhaNodeSeries.CriarDeGrade(_configGradeAtual);
+                modelo.Series.Add(_serieNosAtual);
+                adicionouSerie = true;
+            }
+
+            if (_serieNosAtual is not null)
+                _serieNosAtual.IsVisible = true;
+
+            AtualizarStatusGlobal("Exibição de nós ativada. Clique em um nó para selecionar.");
+        }
+        else
+        {
+            DefinirNoSelecionado(null, invalidar: false);
+            if (_serieNosAtual is not null)
+                _serieNosAtual.IsVisible = false;
+
+            AtualizarStatusGlobal("Exibição de nós desativada.");
+        }
+
+        PlotView.InvalidatePlot(adicionouSerie);
+    }
+
+    private void DefinirNoSelecionado(NoSelecionado? no, bool invalidar = true)
+    {
+        if (_noSelecionado == no)
+            return;
+
+        _noSelecionado = no;
+        if (_serieNosAtual is not null)
+            _serieNosAtual.IndiceSelecionado = no?.Indice;
+
+        if (no is { } selecionado)
+        {
+            TxtNoSelecionado.Text = $"Nó #{selecionado.Id} ({selecionado.X:G5}; {selecionado.Y:G5})";
+            BadgeNoSelecionado.ToolTip =
+                $"Nó {selecionado.Id}\nX = {selecionado.X:G10}\nY = {selecionado.Y:G10}\nClique novamente, fora ou pressione Esc para desmarcar";
+            BadgeNoSelecionado.Visibility = Visibility.Visible;
+            if (invalidar)
+                AtualizarStatusGlobal($"Nó {selecionado.Id} selecionado ({selecionado.X:G5}; {selecionado.Y:G5}).");
+        }
+        else
+        {
+            TxtNoSelecionado.Text = string.Empty;
+            BadgeNoSelecionado.ToolTip = null;
+            BadgeNoSelecionado.Visibility = Visibility.Collapsed;
+            if (invalidar)
+                AtualizarStatusGlobal("Seleção de nó removida.");
+        }
+
+        if (invalidar && PlotView.Model is not null)
+            PlotView.InvalidatePlot(false);
+    }
+
+    private void LimparEstadoNos(bool desligarChave)
+    {
+        DefinirNoSelecionado(null, invalidar: false);
+        _serieNosAtual = null;
+        _configGradeAtual = null;
+        if (desligarChave)
+        {
+            BtnExibirNos.IsChecked = false;
+            MenuExibirNos.IsChecked = false;
+        }
+    }
+
+    private UndoSnapshot CriarSnapshotUndo(string descricao)
+    {
+        return new UndoSnapshot(
+            _arquivoSelecionado,
+            _temMalhaCarregada,
+            _malhaMshCarregada,
+            _ultimaMalhaVeioDeParametros,
+            PlotView.Model,
+            _configGradeAtual,
+            _resumoGraficoAtual,
+            descricao);
+    }
+
+    private void ExecutarLimparMalhaAtiva()
+    {
+        if (BtnLimparMalhaParametros.IsEnabled)
+            ExecutarLimparMalhaParametros();
+        else if (BtnLimparMalha.IsEnabled)
+            ExecutarLimparMalha();
+    }
+
     private void PlotView_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (PlotView.Model is null || Keyboard.Modifiers != ModifierKeys.None)
@@ -884,7 +1071,6 @@ public partial class MainWindow : Window
                 ZoomGrafico(0.8);
                 e.Handled = true;
                 break;
-            case Key.Home:
             case Key.D0:
             case Key.NumPad0:
                 ResetarZoomGrafico();
@@ -927,18 +1113,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AgendarEnquadramentoGrafico()
-    {
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-        {
-            if (PlotView.Model is null)
-                return;
-
-            PlotView.ResetAllAxes();
-            PlotView.InvalidatePlot(true);
-        });
-    }
-
     private void ZoomGrafico(double fator)
     {
         if (PlotView.Model is null)
@@ -978,8 +1152,8 @@ public partial class MainWindow : Window
         if (PlotView.Model is null)
             return;
 
+        // ResetAllAxes já atualiza os eixos e agenda um único redesenho sem reprocessar os dados.
         PlotView.ResetAllAxes();
-        PlotView.InvalidatePlot(true);
         AtualizarStatusGlobal("Enquadrado.");
     }
 
@@ -988,7 +1162,7 @@ public partial class MainWindow : Window
     private void MenuDesfazer_Click(object sender, RoutedEventArgs e) => DesfazerUltimaLimpeza();
     private void MenuFechar_Click(object sender, RoutedEventArgs e) => Close();
     private void MenuGerarMalha_Click(object sender, RoutedEventArgs e) => GerarMalhaAbaAtiva();
-    private void MenuLimparMalha_Click(object sender, RoutedEventArgs e) => ExecutarLimparMalha();
+    private void MenuLimparMalha_Click(object sender, RoutedEventArgs e) => ExecutarLimparMalhaAtiva();
     private void MenuIrParametros_Click(object sender, RoutedEventArgs e) => IrParaAbaParametros(focarCampo: true);
     private void MenuIrArquivo_Click(object sender, RoutedEventArgs e) => IrParaAbaArquivo(focarAcaoPrincipal: true);
     private void MenuRestaurarPadrao_Click(object sender, RoutedEventArgs e) => RestaurarParametrosPadrao();
@@ -1025,7 +1199,12 @@ public partial class MainWindow : Window
         TxtLx.IsEnabled = parametrosHabilitados;
         TxtLy.IsEnabled = parametrosHabilitados;
         BtnGerarMalhaParametros.IsEnabled = parametrosHabilitados;
+        BtnLimparMalhaParametros.IsEnabled = !_processandoParametros && _ultimaMalhaVeioDeParametros && temGrafico;
         TxtAvisoMalhaImportada.Visibility = _malhaMshCarregada ? Visibility.Visible : Visibility.Collapsed;
+
+        var exibirNosHabilitado = temGrafico && !_processandoParametros && !_processandoArquivo;
+        BtnExibirNos.IsEnabled = exibirNosHabilitado;
+        MenuExibirNos.IsEnabled = exibirNosHabilitado;
 
         BtnZoomIn.IsEnabled = temGrafico;
         BtnZoomOut.IsEnabled = temGrafico;
@@ -1034,7 +1213,7 @@ public partial class MainWindow : Window
         MenuZoomOut.IsEnabled = temGrafico;
         MenuResetarZoom.IsEnabled = temGrafico;
 
-        MenuLimparMalha.IsEnabled = BtnLimparMalha.IsEnabled;
+        MenuLimparMalha.IsEnabled = BtnLimparMalha.IsEnabled || BtnLimparMalhaParametros.IsEnabled;
         MenuRemoverArquivo.IsEnabled = _arquivoSelecionado is not null && BtnRemoverArquivo.IsEnabled;
         MenuDesfazer.IsEnabled = _ultimoUndo is not null;
         MenuGerarMalha.IsEnabled = AbasLaterais.SelectedItem == TabParametros
@@ -1176,7 +1355,9 @@ public partial class MainWindow : Window
         FileMetadata? Arquivo,
         bool TemMalhaCarregada,
         bool MalhaMshCarregada,
+        bool UltimaMalhaVeioDeParametros,
         PlotModel? ModeloGrafico,
+        MeshConfig? ConfigGrade,
         string DescricaoStatusGrafico,
         string AcaoDescricao);
 
