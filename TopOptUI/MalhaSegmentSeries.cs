@@ -51,7 +51,7 @@ internal sealed class MalhaSegmentSeries : XYAxisSeries
         _maxY = maxY;
     }
 
-    public OxyColor Color { get; }
+    public OxyColor Color { get; internal set; }
 
     public double StrokeThickness { get; }
 

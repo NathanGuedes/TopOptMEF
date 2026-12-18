@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using OxyPlot;
 using OxyPlot.Axes;
+using TopOptUI.Themes;
 
 namespace TopOptUI;
 
@@ -116,7 +117,7 @@ public static class MshParser
             segmentos.Add(nos[noB]);
         }
 
-        var serie = new MalhaSegmentSeries(segmentos, OxyColors.SteelBlue, 1);
+        var serie = new MalhaSegmentSeries(segmentos, OxyColors.Automatic, 1) { Tag = PlotSeriesRole.MalhaMsh };
 
         // Cria o modelo cartesiano (proporção 1:1) com eixos X e Y com 5% de folga nas bordas.
         var modelo = new PlotModel
@@ -127,6 +128,7 @@ public static class MshParser
         modelo.Axes.Add(MeshHelper.CriarEixo(AxisPosition.Bottom, "x"));
         modelo.Axes.Add(MeshHelper.CriarEixo(AxisPosition.Left, "y"));
         modelo.Series.Add(serie);
+        ThemeService.ApplyToPlotModel(modelo);
         return modelo;
     }
 

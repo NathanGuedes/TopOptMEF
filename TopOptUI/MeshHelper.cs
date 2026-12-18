@@ -6,6 +6,7 @@ using System.Text.Json;
 using OxyPlot;
 using OxyPlot.Axes;
 using OxyPlot.Series;
+using TopOptUI.Themes;
 
 namespace TopOptUI;
 
@@ -284,10 +285,14 @@ public static class MeshHelper
             segmentosGrade.Add(new DataPoint(config.Lx, y));
         }
 
-        var grade = new MalhaSegmentSeries(segmentosGrade, OxyColors.LightGray, 1, EdgeRenderingMode.PreferSharpness);
+        var grade = new MalhaSegmentSeries(segmentosGrade, OxyColors.Automatic, 1, EdgeRenderingMode.PreferSharpness)
+        {
+            Tag = PlotSeriesRole.Grade
+        };
 
         // Contorno: um retângulo, desenhado como uma linha única fechada.
-        var contorno = CriarLinha(OxyColors.Black, 2, 5, EdgeRenderingMode.PreferSharpness);
+        var contorno = CriarLinha(OxyColors.Automatic, 2, 5, EdgeRenderingMode.PreferSharpness);
+        contorno.Tag = PlotSeriesRole.Contorno;
         contorno.Points.Add(new DataPoint(0, 0));
         contorno.Points.Add(new DataPoint(config.Lx, 0));
         contorno.Points.Add(new DataPoint(config.Lx, config.Ly));
@@ -295,7 +300,8 @@ public static class MeshHelper
         contorno.Points.Add(new DataPoint(0, 0));
 
         // Engaste: linha grossa na borda esquerda.
-        var engaste = CriarLinha(OxyColors.Firebrick, 5, 2, EdgeRenderingMode.PreferSharpness);
+        var engaste = CriarLinha(OxyColors.Automatic, 5, 2, EdgeRenderingMode.PreferSharpness);
+        engaste.Tag = PlotSeriesRole.Engaste;
         engaste.Points.Add(new DataPoint(0, 0));
         engaste.Points.Add(new DataPoint(0, config.Ly));
 
@@ -311,14 +317,18 @@ public static class MeshHelper
             segmentosHachuras.Add(new DataPoint(-tamanhoHachura, y - tamanhoHachura));
         }
 
-        var hachuras = new MalhaSegmentSeries(segmentosHachuras, OxyColors.Firebrick, 1.5,
-            EdgeRenderingMode.PreferGeometricAccuracy);
+        var hachuras = new MalhaSegmentSeries(segmentosHachuras, OxyColors.Automatic, 1.5,
+            EdgeRenderingMode.PreferGeometricAccuracy)
+        {
+            Tag = PlotSeriesRole.Hachuras
+        };
 
         // A ordem define o que fica por cima: a grade fica no fundo.
         modelo.Series.Add(grade);
         modelo.Series.Add(contorno);
         modelo.Series.Add(engaste);
         modelo.Series.Add(hachuras);
+        ThemeService.ApplyToPlotModel(modelo);
 
         return modelo;
     }

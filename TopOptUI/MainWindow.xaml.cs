@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OxyPlot;
+using TopOptUI.Themes;
 
 namespace TopOptUI;
 
@@ -60,6 +61,10 @@ public partial class MainWindow : Window
         PlotView.Model = null;
         AtualizarVisibilidadeAreaArquivo(false);
         AtualizarEstadoGraficoEMenus();
+
+        SourceInitialized += (_, _) => WindowTitleBarTheme.Apply(this, ThemeService.IsDarkActive);
+        ThemeService.ThemeChanged += OnThemeChanged;
+        Closed += (_, _) => ThemeService.ThemeChanged -= OnThemeChanged;
     }
 
     // ========================================================================
@@ -734,6 +739,8 @@ public partial class MainWindow : Window
             if (_serieNosAtual is not null)
                 _serieNosAtual.IsVisible = exibirNos;
 
+            ThemeService.ApplyToPlotModel(snapshot.ModeloGrafico);
+
             if (ReferenceEquals(PlotView.Model, snapshot.ModeloGrafico))
             {
                 snapshot.ModeloGrafico.ResetAllAxes();
@@ -1071,6 +1078,7 @@ public partial class MainWindow : Window
     private void ConfigurarApresentacaoModelo(PlotModel modelo)
     {
         // Remove título interno (nome/estatísticas ficam só no cabeçalho do painel) e impõe razão 1:1.
+        ThemeService.ApplyToPlotModel(modelo);
         modelo.Title = null;
         modelo.PlotType = PlotType.Cartesian;
         modelo.Padding = new OxyThickness(8, 12, 16, 12);
@@ -1144,6 +1152,16 @@ public partial class MainWindow : Window
         // ResetAllAxes já atualiza os eixos e agenda um único redesenho sem reprocessar os dados.
         PlotView.ResetAllAxes();
         AtualizarStatusGlobal("Enquadrado.");
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        WindowTitleBarTheme.Apply(this, ThemeService.IsDarkActive);
+        if (PlotView.Model is not null)
+        {
+            ThemeService.ApplyToPlotModel(PlotView.Model);
+            PlotView.InvalidatePlot(false);
+        }
     }
 
     private void MenuSelecionarArquivo_Click(object sender, RoutedEventArgs e) => SelecionarOuSubstituirArquivoGlobal();

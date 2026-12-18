@@ -2,7 +2,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Security;
 using System.Windows;
+using System.Windows.Media;
 using Microsoft.Win32;
+using OxyPlot;
+using OxyPlot.Series;
 
 namespace TopOptUI.Themes;
 
@@ -11,6 +14,15 @@ public enum AppTheme
     System,
     Light,
     Dark
+}
+
+internal enum PlotSeriesRole
+{
+    MalhaMsh,
+    Grade,
+    Contorno,
+    Engaste,
+    Hachuras
 }
 
 // Gerencia o tema ativo do aplicativo (Sistema, Claro ou Escuro), trocando o ResourceDictionary
@@ -23,6 +35,7 @@ public static class ThemeService
     private const string UriEscuro = "Themes/Dark.xaml";
 
     private static ResourceDictionary? _dicionarioAtual;
+    private static volatile PlotThemePalette? _plotPalette;
     private static bool _observandoSistema;
 
     public static AppTheme CurrentTheme { get; private set; } = AppTheme.System;
@@ -41,6 +54,74 @@ public static class ThemeService
     public static void Shutdown()
     {
         AtualizarObservadorSistema(false);
+    }
+
+    internal static void ApplyToPlotModel(PlotModel? modelo)
+    {
+        if (modelo is null)
+            return;
+
+        var paleta = ObterPaletaPlot();
+        if (paleta is null)
+            return;
+
+        modelo.Background = paleta.PlotBackground;
+        modelo.PlotAreaBackground = paleta.PlotBackground;
+        modelo.PlotAreaBorderColor = paleta.PlotAxisLine;
+        modelo.PlotAreaBorderThickness = new OxyThickness(1);
+        modelo.TextColor = paleta.TextPrimary;
+        modelo.TitleColor = paleta.TextPrimary;
+        modelo.SelectionColor = paleta.PlotNodeSelected;
+
+        foreach (var eixo in modelo.Axes)
+        {
+            eixo.TextColor = paleta.TextSecondary;
+            eixo.TitleColor = paleta.TextBody;
+            eixo.TicklineColor = paleta.PlotAxisLine;
+            eixo.AxislineColor = paleta.PlotAxisLine;
+            eixo.AxislineThickness = 1;
+            eixo.MajorGridlineColor = paleta.PlotGridlineMajor;
+            eixo.MinorGridlineColor = paleta.PlotGridlineMinor;
+            eixo.MajorGridlineThickness = 1;
+            eixo.MinorGridlineThickness = 0.75;
+            eixo.ExtraGridlineColor = paleta.PlotGridlineMajor;
+        }
+
+        foreach (var serie in modelo.Series)
+        {
+            if (serie is MalhaNodeSeries serieNos)
+            {
+                AplicarPaletaNos(serieNos, paleta);
+                continue;
+            }
+
+            if (serie.Tag is not PlotSeriesRole papel)
+                continue;
+
+            var cor = papel switch
+            {
+                PlotSeriesRole.MalhaMsh => paleta.PlotMeshEdge,
+                PlotSeriesRole.Grade => paleta.PlotGrid,
+                PlotSeriesRole.Contorno => paleta.PlotContour,
+                PlotSeriesRole.Engaste or PlotSeriesRole.Hachuras => paleta.PlotBoundaryCondition,
+                _ => OxyColors.Automatic
+            };
+
+            if (serie is MalhaSegmentSeries serieSeg)
+                serieSeg.Color = cor;
+            else if (serie is LineSeries serieLinha)
+                serieLinha.Color = cor;
+        }
+    }
+
+    internal static void ApplyToNodeSeries(MalhaNodeSeries? serieNos)
+    {
+        if (serieNos is null)
+            return;
+
+        var paleta = ObterPaletaPlot();
+        if (paleta is not null)
+            AplicarPaletaNos(serieNos, paleta);
     }
 
     public static bool ResolveIsDark(AppTheme theme, bool systemPrefersDark)
@@ -90,11 +171,83 @@ public static class ThemeService
                 merged.Insert(0, novo);
 
             _dicionarioAtual = novo;
+            _plotPalette = ExtrairPaletaPlot(novo);
         }
 
         if (mudou)
             ThemeChanged?.Invoke(null, EventArgs.Empty);
     }
+
+    private static PlotThemePalette? ObterPaletaPlot()
+    {
+        if (_plotPalette is { } existente)
+            return existente;
+
+        var app = Application.Current;
+        if (app is not null && app.Dispatcher.CheckAccess())
+        {
+            var extraida = ExtrairPaletaPlot(app.Resources);
+            _plotPalette = extraida;
+            return extraida;
+        }
+
+        return null;
+    }
+
+    private static void AplicarPaletaNos(MalhaNodeSeries serieNos, PlotThemePalette paleta)
+    {
+        serieNos.NodeColor = paleta.PlotNode;
+        serieNos.SelectedNodeColor = paleta.PlotNodeSelected;
+        serieNos.SelectedNodeBorderColor = paleta.PlotNodeSelectedBorder;
+    }
+
+    private static PlotThemePalette ExtrairPaletaPlot(ResourceDictionary recursos)
+    {
+        return new PlotThemePalette(
+            LerOxyColor(recursos, "PlotBackground"),
+            LerOxyColor(recursos, "TextPrimary"),
+            LerOxyColor(recursos, "TextBody"),
+            LerOxyColor(recursos, "TextSecondary"),
+            LerOxyColor(recursos, "PlotMeshEdge"),
+            LerOxyColor(recursos, "PlotGrid"),
+            LerOxyColor(recursos, "PlotGridlineMajor"),
+            LerOxyColor(recursos, "PlotGridlineMinor"),
+            LerOxyColor(recursos, "PlotContour"),
+            LerOxyColor(recursos, "PlotBoundaryCondition"),
+            LerOxyColor(recursos, "PlotAxisLine"),
+            LerOxyColor(recursos, "PlotNode"),
+            LerOxyColor(recursos, "PlotNodeSelected"),
+            LerOxyColor(recursos, "PlotNodeSelectedBorder"));
+    }
+
+    private static OxyColor LerOxyColor(ResourceDictionary recursos, string chave)
+    {
+        if (recursos[chave] is SolidColorBrush brush)
+        {
+            var c = brush.Color;
+            return OxyColor.FromArgb(c.A, c.R, c.G, c.B);
+        }
+
+        Trace.TraceWarning($"Token de tema '{chave}' não encontrado para o OxyPlot.");
+        return OxyColors.Automatic;
+    }
+
+    // Snapshot imutável de OxyColor (struct puro) para uso seguro em threads de fundo como Task.Run.
+    private sealed record PlotThemePalette(
+        OxyColor PlotBackground,
+        OxyColor TextPrimary,
+        OxyColor TextBody,
+        OxyColor TextSecondary,
+        OxyColor PlotMeshEdge,
+        OxyColor PlotGrid,
+        OxyColor PlotGridlineMajor,
+        OxyColor PlotGridlineMinor,
+        OxyColor PlotContour,
+        OxyColor PlotBoundaryCondition,
+        OxyColor PlotAxisLine,
+        OxyColor PlotNode,
+        OxyColor PlotNodeSelected,
+        OxyColor PlotNodeSelectedBorder);
 
     private static int EncontrarIndiceDicionarioTema(IList<ResourceDictionary> dicionarios)
     {
