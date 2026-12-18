@@ -10,4 +10,8 @@
         <Platform Solution="Debug|x64" Project="x64"/>
         <Platform Solution="Release|x64" Project="x64"/>
     </Project>
+    <Project Path="TopOptUI.Tests/TopOptUI.Tests.csproj">
+        <Platform Solution="Debug|x64" Project="x64"/>
+        <Platform Solution="Release|x64" Project="x64"/>
+    </Project>
 </Solution>

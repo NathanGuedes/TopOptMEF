@@ -19,5 +19,9 @@
         <ProjectReference Include="..\TopOptBridge\TopOptBridge.vcxproj"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="TopOptUI.Tests"/>
+    </ItemGroup>
+
 
 </Project>
