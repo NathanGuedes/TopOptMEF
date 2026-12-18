@@ -90,25 +90,25 @@ O que muda na versão `4.1`: os itens vêm organizados em **blocos** (grupos):
 
 ### Começo do arquivo e tipos de dados
 
-- **Linhas 1 a 6 (`using` e `namespace`):** importa `System.Globalization`, `System.IO`, `OxyPlot` e `OxyPlot.Axes`, e declara o namespace `TopOptUI`.
-- **Linha 10 (`MalhaMsh`):** `record` imutável que guarda `Nos` (`Dictionary<int, DataPoint>`) e `Elementos` (`List<int[]>`).
-- **Linhas 12 a 18 (`MshParser` e constantes):** define `TipoTriangulo = 2`, `TipoQuadrilatero = 3`, `TamanhoBufferLeitura = 64 * 1024`, `BytesMinimosPorNo = 7` e `BytesMinimosPorElemento = 7` (usados para limitar a pré-alocação de memória).
+- **Linhas 1 a 7 (`using` e `namespace`):** importa `System.Globalization`, `System.IO`, `OxyPlot`, `OxyPlot.Axes` e `TopOptUI.Themes`, e declara o namespace `TopOptUI`.
+- **Linha 11 (`MalhaMsh`):** `record` imutável que guarda `Nos` (`Dictionary<int, DataPoint>`) e `Elementos` (`List<int[]>`).
+- **Linhas 13 a 19 (`MshParser` e constantes):** define `TipoTriangulo = 2`, `TipoQuadrilatero = 3`, `TamanhoBufferLeitura = 64 * 1024`, `BytesMinimosPorNo = 7` e `BytesMinimosPorElemento = 7` (usados para limitar a pré-alocação de memória).
 
-### Função 1: `Ler` (linha 22) — abre o arquivo e protege a tela contra erros
+### Função 1: `Ler` (linha 23) — abre o arquivo e protege a tela contra erros
 
 - Devolve falha se `caminho` for nulo, vazio ou só espaços (`string?`).
 - Se o caminho apontar para uma pasta (`Directory.Exists`), retorna aviso específico em vez de erro genérico de permissão.
 - Abre `FileStream` com `FileOptions.SequentialScan` e buffer de 64 KB, envolve em `StreamReader` (com detecção de BOM) e cria `LeitorLinhas` para rastrear o número da linha atual. Passa o tamanho do arquivo (`fluxo.CanSeek ? fluxo.Length : 0`) para `LerMalha`.
-- Converte exceções em `Result<MalhaMsh>.Fail` em português:
+- Converte exceções em `Result.Fail<MalhaMsh>` em português:
   - `InvalidDataException`, `FormatException` e `OverflowException` recebem o prefixo `Linha N: ` via `ComLinha` quando o erro está em uma linha específica.
   - `FileNotFoundException`/`DirectoryNotFoundException`, `PathTooLongException`, `IOException`, `UnauthorizedAccessException` e `ArgumentException`/`NotSupportedException` viram mensagens legíveis para a tela.
 
-### Função 2: `CriarModelo` (linha 80) — transforma a malha em gráfico do OxyPlot
+### Função 2: `CriarModelo` (linha 82) — transforma a malha em gráfico do OxyPlot
 
 - Valida que `malha`, `malha.Nos` e `malha.Elementos` não são nulos.
 - Pré-aloca `HashSet<(int, int)>` com estimativa de `elementos.Count * 2` arestas. Mantém tupla `(int, int)` (em vez de `long` empacotado) porque `long.GetHashCode()` faz XOR dos 32 bits altos e baixos, gerando colisões em massa em malhas regulares (ex.: arestas `(i, i + 1)`).
 - Ignora elementos nulos ou com menos de 2 nós, começa por `elemento[^1]` para fechar o contorno sem usar `%`, ignora autoarestas (`noAnterior == noAtual`) e guarda sempre o menor id primeiro.
-- Monta uma `List<DataPoint>` com pares `(noA, noB)` (`checked(arestas.Count * 2)`, sem `DataPoint.Undefined`) e cria uma `MalhaSegmentSeries` (`TopOptUI/MalhaSegmentSeries.cs`, azul `SteelBlue`, espessura `1`). Ela desenha as arestas visíveis em lotes de até `2.000` segmentos via `DrawLineSegments` (poucos `Path`/`StreamGeometry` no WPF, evitando o limite de 16 bits do pipeline Direct3D 9), aplica descarte de arestas fora da área visível (viewport culling), desativa o tracker no clique esquerdo e mantém `PreferGeometricAccuracy` (anti-aliasing, evitando `EdgeMode.Aliased`).
+- Monta uma `List<DataPoint>` com pares `(noA, noB)` (`checked(arestas.Count * 2)`, sem `DataPoint.Undefined`) e cria uma `MalhaSegmentSeries` (`TopOptUI/MalhaSegmentSeries.cs`, espessura `1`, `Tag = PlotSeriesRole.MalhaMsh`, estilizada com o token dinâmico `PlotMeshEdge` via `ThemeService.ApplyToPlotModel`). Ela desenha as arestas visíveis em lotes de até `2.000` segmentos via `DrawLineSegments` (poucos `Path`/`StreamGeometry` no WPF, evitando o limite de 16 bits do pipeline Direct3D 9), aplica descarte de arestas fora da área visível (viewport culling), desativa o tracker no clique esquerdo e mantém `PreferGeometricAccuracy` (anti-aliasing, evitando `EdgeMode.Aliased`).
 - Cria o `PlotModel` cartesiano (1:1) e reaproveita `MeshHelper.CriarEixo` para os eixos `x` e `y`.
 
 ### Função 3: `LerMalha` (linha 135) — percorre o arquivo bloco por bloco
@@ -167,7 +167,7 @@ Classificação usada abaixo:
 11. **Sem limite de tamanho de arquivo ou comprimento de linha (`Ler`)** — um arquivo binário gigante sem quebras de linha (`\n`) pode consumir bastante memória durante `ReadLine()`. *(risco)*
 12. **`Ler` e `CriarModelo` são síncronos (sem progresso nem cancelamento)** — na `MainWindow`, ambos rodam fora da thread de UI dentro de `Task.Run` para não travar a tela. *(custo)*
 13. **Lotes fixos de 2.000 segmentos com anti-aliasing (`MalhaSegmentSeries`)** — em vez de um único `StreamGeometry` monolítico ou `EdgeMode.Aliased`, divide o desenho em lotes de até `2.000` segmentos (ex.: ~38 `Path`s para 75 mil arestas) com `PreferGeometricAccuracy` para evitar corrupção na GPU do WPF. *(custo)*
-14. **Visual único (aramado) e sem tooltip no clique (`MalhaSegmentSeries`)** — desenha apenas arestas em `SteelBlue`, sem preenchimento/cores por região, e desativa o tracker ao clicar com o botão esquerdo (`GetNearestPoint` retorna `null`). *(escopo)*
+14. **Visual único (aramado) e sem tooltip no clique (`MalhaSegmentSeries`)** — desenha apenas arestas na cor do tema ativo (`PlotMeshEdge`: `#356E9E` no claro e `#6CB2EB` no escuro), sem preenchimento/cores por região, e desativa o tracker ao clicar com o botão esquerdo (`GetNearestPoint` retorna `null`). *(escopo)*
 
 ---
 

@@ -4,9 +4,20 @@
         <Platform Name="x64"/>
         <Platform Name="x86"/>
     </Configurations>
-    <Project Path="TopOptBridge/TopOptBridge.vcxproj"/>
-    <Project Path="TopOptNative/TopOptNative.vcxproj" Id="1ebeefe8-c94b-48c5-8de9-4db655af23ba"/>
+    <Project Path="TopOptBridge/TopOptBridge.vcxproj">
+        <Platform Solution="*|Any CPU" Project="x64"/>
+    </Project>
+    <Project Path="TopOptNative/TopOptNative.vcxproj" Id="1ebeefe8-c94b-48c5-8de9-4db655af23ba">
+        <Platform Solution="*|Any CPU" Project="x64"/>
+    </Project>
     <Project Path="TopOptUI/TopOptUI.csproj">
+        <Platform Solution="*|Any CPU" Project="x64"/>
+        <Platform Solution="Debug|x64" Project="x64"/>
+        <Platform Solution="Release|x64" Project="x64"/>
+    </Project>
+    <Project Path="TopOptUI.Tests/TopOptUI.Tests.csproj">
+        <Platform Solution="*|Any CPU" Project="x64"/>
+        <Platform Solution="Debug|x64" Project="x64"/>
         <Platform Solution="Release|x64" Project="x64"/>
     </Project>
 </Solution>

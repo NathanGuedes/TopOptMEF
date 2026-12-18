@@ -75,16 +75,16 @@
     </ImportGroup>
     <PropertyGroup Label="UserMacros"/>
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-        <OutDir>$(SolutionDir)Build\x64\Release\net10.0-windows\</OutDir>
+        <OutDir>$(ProjectDir)..\Build\x64\Release\net10.0-windows\</OutDir>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-        <OutDir>$(SolutionDir)Build\x64\Debug\net10.0-windows\</OutDir>
+        <OutDir>$(ProjectDir)..\Build\x64\Debug\net10.0-windows\</OutDir>
     </PropertyGroup>
     <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
         <ClCompile>
             <WarningLevel>Level3</WarningLevel>
             <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-            <AdditionalIncludeDirectories>$(SolutionDir)TopOptNative\</AdditionalIncludeDirectories>
+            <AdditionalIncludeDirectories>$(ProjectDir)..\TopOptNative\</AdditionalIncludeDirectories>
         </ClCompile>
         <Link>
             <AdditionalDependencies/>
@@ -112,7 +112,7 @@
         <ClCompile>
             <WarningLevel>Level3</WarningLevel>
             <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-            <AdditionalIncludeDirectories>$(SolutionDir)TopOptNative\</AdditionalIncludeDirectories>
+            <AdditionalIncludeDirectories>$(ProjectDir)..\TopOptNative\</AdditionalIncludeDirectories>
         </ClCompile>
         <Link>
             <AdditionalDependencies/>

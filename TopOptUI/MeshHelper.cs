@@ -37,16 +37,19 @@ public sealed record FileMetadata(string FullPath, string Name, string Extension
 /// <param name="Success">Verdadeiro se deu certo.</param>
 /// <param name="Value">O valor (só existe se <paramref name="Success" /> for verdadeiro).</param>
 /// <param name="Error">A mensagem de erro (só existe se <paramref name="Success" /> for falso).</param>
-public sealed record Result<T>(bool Success, T? Value, string? Error)
+public sealed record Result<T>(bool Success, T? Value, string? Error);
+
+/// <summary>Fábricas sem membros estáticos em tipo genérico (evita CA1000 e simplifica inferência de tipo).</summary>
+public static class Result
 {
     /// <summary>Cria um resultado de sucesso.</summary>
-    public static Result<T> Ok(T value)
+    public static Result<T> Ok<T>(T value)
     {
         return new Result<T>(true, value, null);
     }
 
     /// <summary>Cria um resultado de falha com a mensagem para o usuário.</summary>
-    public static Result<T> Fail(string error)
+    public static Result<T> Fail<T>(string error)
     {
         return new Result<T>(false, default, error);
     }
@@ -83,6 +86,11 @@ public static class MeshHelper
     private static readonly string[] UnidadesTamanho = ["B", "KB", "MB", "GB", "TB"];
     private static readonly SearchValues<char> SeparadoresPadrao = SearchValues.Create(" \t,");
     private static readonly SearchValues<char> TodosSeparadores = SearchValues.Create(" \t,;");
+    private static readonly JsonDocumentOptions OpcoesJsonLeitura = new()
+    {
+        AllowTrailingCommas = true,
+        CommentHandling = JsonCommentHandling.Skip
+    };
 
     // ------------------------------------------------------------------------
     //  1. VALIDAÇÃO DOS PARÂMETROS
@@ -100,14 +108,14 @@ public static class MeshHelper
     {
         if (!TryParseQuantidadeElementos(nelxTxt, out var nelx) ||
             !TryParseQuantidadeElementos(nelyTxt, out var nely))
-            return Result<MeshConfig>.Fail($"Informe inteiros entre 1 e {LimiteElementos} para nelx e nely.");
+            return Result.Fail<MeshConfig>($"Informe inteiros entre 1 e {LimiteElementos} para nelx e nely.");
 
         if (!TryParseDimensao(lxTxt, out var lx) ||
             !TryParseDimensao(lyTxt, out var ly))
-            return Result<MeshConfig>.Fail(
+            return Result.Fail<MeshConfig>(
                 "Informe valores numéricos maiores que zero para o comprimento (Lx) e a largura (Ly).");
 
-        return Result<MeshConfig>.Ok(new MeshConfig(nelx, nely, lx, ly));
+        return Result.Ok(new MeshConfig(nelx, nely, lx, ly));
     }
 
     internal static bool TryParseQuantidadeElementos(string? texto, out int valor)
@@ -134,41 +142,41 @@ public static class MeshHelper
     public static Result<FileMetadata> LerMetadadosArquivo(string? caminho)
     {
         if (string.IsNullOrWhiteSpace(caminho))
-            return Result<FileMetadata>.Fail("Nenhum caminho de arquivo válido foi informado.");
+            return Result.Fail<FileMetadata>("Nenhum caminho de arquivo válido foi informado.");
 
         try
         {
             if (Directory.Exists(caminho))
-                return Result<FileMetadata>.Fail("Pastas não são suportadas. Selecione um arquivo.");
+                return Result.Fail<FileMetadata>("Pastas não são suportadas. Selecione um arquivo.");
 
             var info = new FileInfo(caminho);
             if (!info.Exists)
-                return Result<FileMetadata>.Fail("O arquivo selecionado não foi encontrado no computador.");
+                return Result.Fail<FileMetadata>("O arquivo selecionado não foi encontrado no computador.");
 
             var extensao = string.IsNullOrWhiteSpace(info.Extension) ? "Sem extensão" : info.Extension;
             var tamanho = FormatarTamanho(info.Length);
 
-            return Result<FileMetadata>.Ok(new FileMetadata(info.FullName, info.Name, extensao, tamanho));
+            return Result.Ok(new FileMetadata(info.FullName, info.Name, extensao, tamanho));
         }
         catch (UnauthorizedAccessException)
         {
-            return Result<FileMetadata>.Fail("Sem permissão de acesso ao arquivo selecionado.");
+            return Result.Fail<FileMetadata>("Sem permissão de acesso ao arquivo selecionado.");
         }
         catch (FileNotFoundException)
         {
-            return Result<FileMetadata>.Fail("O arquivo selecionado não foi encontrado no computador.");
+            return Result.Fail<FileMetadata>("O arquivo selecionado não foi encontrado no computador.");
         }
         catch (PathTooLongException)
         {
-            return Result<FileMetadata>.Fail("O caminho do arquivo excede o limite suportado pelo sistema.");
+            return Result.Fail<FileMetadata>("O caminho do arquivo excede o limite suportado pelo sistema.");
         }
         catch (IOException ex)
         {
-            return Result<FileMetadata>.Fail($"Não foi possível acessar o arquivo: {ex.Message}");
+            return Result.Fail<FileMetadata>($"Não foi possível acessar o arquivo: {ex.Message}");
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {
-            return Result<FileMetadata>.Fail("O caminho informado para o arquivo é inválido.");
+            return Result.Fail<FileMetadata>("O caminho informado para o arquivo é inválido.");
         }
     }
 
@@ -188,12 +196,12 @@ public static class MeshHelper
     public static Result<MeshConfig> LerParametrosArquivo(string? caminho)
     {
         if (string.IsNullOrWhiteSpace(caminho))
-            return Result<MeshConfig>.Fail("Nenhum caminho de arquivo válido foi informado.");
+            return Result.Fail<MeshConfig>("Nenhum caminho de arquivo válido foi informado.");
 
         try
         {
             if (Directory.Exists(caminho))
-                return Result<MeshConfig>.Fail("Pastas não são suportadas. Selecione um arquivo.");
+                return Result.Fail<MeshConfig>("Pastas não são suportadas. Selecione um arquivo.");
 
             // Abre uma única vez e impõe o limite durante a leitura (evita condição de corrida se o arquivo crescer).
             using var fluxo = new FileStream(caminho, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -201,38 +209,38 @@ public static class MeshHelper
 
             var leitura = LerTextoLimitado(fluxo);
             if (!leitura.Success)
-                return Result<MeshConfig>.Fail(leitura.Error!);
+                return Result.Fail<MeshConfig>(leitura.Error!);
 
             var conteudo = leitura.Value!;
             if (string.IsNullOrWhiteSpace(conteudo))
-                return Result<MeshConfig>.Fail("O arquivo selecionado não contém dados válidos.");
+                return Result.Fail<MeshConfig>("O arquivo selecionado não contém dados válidos.");
 
-            var valores = ExtrairParametros(conteudo);
+            var valores = ExtrairParametros(conteudo, out var erroFormato);
             if (valores is not { } campos)
-                return Result<MeshConfig>.Fail(
+                return Result.Fail<MeshConfig>(erroFormato ??
                     "Não foi possível identificar os parâmetros (nelx, nely, lx, ly) no arquivo selecionado.");
 
             return ValidarParametros(campos.Nelx, campos.Nely, campos.Lx, campos.Ly);
         }
         catch (UnauthorizedAccessException)
         {
-            return Result<MeshConfig>.Fail("Sem permissão para ler o arquivo selecionado.");
+            return Result.Fail<MeshConfig>("Sem permissão para ler o arquivo selecionado.");
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            return Result<MeshConfig>.Fail("O arquivo selecionado não está mais disponível no caminho informado.");
+            return Result.Fail<MeshConfig>("O arquivo selecionado não está mais disponível no caminho informado.");
         }
         catch (PathTooLongException)
         {
-            return Result<MeshConfig>.Fail("O caminho do arquivo excede o limite suportado pelo sistema.");
+            return Result.Fail<MeshConfig>("O caminho do arquivo excede o limite suportado pelo sistema.");
         }
         catch (IOException ex)
         {
-            return Result<MeshConfig>.Fail($"Erro de leitura ao processar o arquivo: {ex.Message}");
+            return Result.Fail<MeshConfig>($"Erro de leitura ao processar o arquivo: {ex.Message}");
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {
-            return Result<MeshConfig>.Fail("O caminho informado para o arquivo é inválido.");
+            return Result.Fail<MeshConfig>("O caminho informado para o arquivo é inválido.");
         }
     }
 
@@ -387,9 +395,9 @@ public static class MeshHelper
             switch (fluxo.Length)
             {
                 case 0:
-                    return Result<string>.Fail(MensagemArquivoVazio);
+                    return Result.Fail<string>(MensagemArquivoVazio);
                 case > TamanhoMaximoArquivoBytes:
-                    return Result<string>.Fail(MensagemArquivoGrande);
+                    return Result.Fail<string>(MensagemArquivoGrande);
             }
         }
 
@@ -410,7 +418,7 @@ public static class MeshHelper
                 break;
 
             if (memoria.Length + lidos > TamanhoMaximoArquivoBytes)
-                return Result<string>.Fail(MensagemArquivoGrande);
+                return Result.Fail<string>(MensagemArquivoGrande);
 
             var trecho = buffer.AsSpan(0, lidos);
             if (primeiroBloco)
@@ -421,7 +429,7 @@ public static class MeshHelper
 
             // Rejeita arquivos binários (byte 0x00) logo no primeiro bloco, antes de alocar o buffer completo.
             if (!temBomMultibyte && trecho.Contains((byte)0))
-                return Result<string>.Fail(MensagemFormatoBinario);
+                return Result.Fail<string>(MensagemFormatoBinario);
 
             if (memoria.Length == 0 && fluxo.CanSeek && tamanhoEstimado > memoria.Capacity)
                 memoria.Capacity = tamanhoEstimado;
@@ -430,7 +438,7 @@ public static class MeshHelper
         }
 
         if (memoria.Length == 0)
-            return Result<string>.Fail(MensagemArquivoVazio);
+            return Result.Fail<string>(MensagemArquivoVazio);
 
         if (!temBomMultibyte)
         {
@@ -438,14 +446,14 @@ public static class MeshHelper
             if (bytes.StartsWith(Encoding.UTF8.Preamble))
                 bytes = bytes[Encoding.UTF8.Preamble.Length..];
 
-            return Result<string>.Ok(Encoding.UTF8.GetString(bytes));
+            return Result.Ok(Encoding.UTF8.GetString(bytes));
         }
 
         memoria.Position = 0;
         using var leitor = new StreamReader(memoria, detectEncodingFromByteOrderMarks: true);
         var conteudo = leitor.ReadToEnd();
 
-        return conteudo.Contains('\0') ? Result<string>.Fail(MensagemFormatoBinario) : Result<string>.Ok(conteudo);
+        return conteudo.Contains('\0') ? Result.Fail<string>(MensagemFormatoBinario) : Result.Ok(conteudo);
     }
 
     private static bool TemBomMultibyte(ReadOnlySpan<byte> bytes)
@@ -458,23 +466,32 @@ public static class MeshHelper
     // ---- Extração dos parâmetros do texto do arquivo ----
 
     // Tenta os três formatos, na ordem: JSON, chave=valor, valores delimitados.
-    private static ParametrosTexto? ExtrairParametros(string conteudo)
+    private static ParametrosTexto? ExtrairParametros(string conteudo, out string? erroFormato)
     {
+        erroFormato = null;
         var texto = conteudo.AsSpan().Trim();
 
-        if (!texto.StartsWith('{')) return LerChaveValor(texto) ?? LerDelimitado(texto);
-        var viaJson = LerJson(conteudo);
+        if (!texto.StartsWith('{'))
+            return LerChaveValor(texto) ?? LerDelimitado(texto);
+
+        var viaJson = LerJson(conteudo, out var jsonMalformado);
         if (viaJson is not null)
             return viaJson;
 
-        return LerChaveValor(texto) ?? LerDelimitado(texto);
+        var alternativo = LerChaveValor(texto) ?? LerDelimitado(texto);
+        if (alternativo is null && jsonMalformado)
+            erroFormato =
+                "O arquivo JSON selecionado possui sintaxe inválida. Verifique chaves, vírgulas e os campos nelx, nely, lx e ly.";
+
+        return alternativo;
     }
 
-    private static ParametrosTexto? LerJson(string json)
+    private static ParametrosTexto? LerJson(string json, out bool jsonMalformado)
     {
+        jsonMalformado = false;
         try
         {
-            using var documento = JsonDocument.Parse(json);
+            using var documento = JsonDocument.Parse(json, OpcoesJsonLeitura);
             if (documento.RootElement.ValueKind != JsonValueKind.Object)
                 return null;
 
@@ -498,19 +515,19 @@ public static class MeshHelper
         }
         catch (JsonException)
         {
-            return null; // não era um JSON válido; o chamador tenta os outros formatos
+            jsonMalformado = true;
+            return null;
         }
     }
 
-    // Aceita "nelx=60", "nelx: 60" e vários por linha separados por ";".
+    // Aceita "nelx=60", "nelx: 60", comentários inline (# ou //) e vários por linha separados por ";".
     private static ParametrosTexto? LerChaveValor(ReadOnlySpan<char> texto)
     {
         var campos = new ParametrosTexto();
         foreach (var linhaBruta in texto.EnumerateLines())
         {
-            // Descarta a linha de comentário inteira antes de dividir por ";".
-            var linha = linhaBruta.Trim();
-            if (linha.IsEmpty || EhComentario(linha))
+            var linha = RemoverComentario(linhaBruta);
+            if (linha.IsEmpty)
                 continue;
 
             var restante = linha;
@@ -544,8 +561,8 @@ public static class MeshHelper
         var linhasComConteudo = 0;
         foreach (var linhaBruta in texto.EnumerateLines())
         {
-            var linha = linhaBruta.Trim();
-            if (linha.IsEmpty || EhComentario(linha))
+            var linha = RemoverComentario(linhaBruta);
+            if (linha.IsEmpty)
                 continue;
 
             if (!linha.ContainsAnyExcept(TodosSeparadores))
@@ -565,8 +582,8 @@ public static class MeshHelper
         var encontrados = 0;
         foreach (var linhaBruta in texto.EnumerateLines())
         {
-            var linha = linhaBruta.Trim();
-            if (linha.IsEmpty || EhComentario(linha))
+            var linha = RemoverComentario(linhaBruta);
+            if (linha.IsEmpty)
                 continue;
 
             // Com ";" no texto, só ele e as quebras de linha separam os valores (assim "1,5" continua sendo um número).
@@ -599,9 +616,18 @@ public static class MeshHelper
                || chave.Equals("ly", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool EhComentario(ReadOnlySpan<char> linha)
+    private static ReadOnlySpan<char> RemoverComentario(ReadOnlySpan<char> linha)
     {
-        return linha.StartsWith('#') || linha.StartsWith("//", StringComparison.Ordinal);
+        var posHash = linha.IndexOf('#');
+        var posBarras = linha.IndexOf("//", StringComparison.Ordinal);
+        var corte = (posHash >= 0, posBarras >= 0) switch
+        {
+            (true, true) => Math.Min(posHash, posBarras),
+            (true, false) => posHash,
+            (false, true) => posBarras,
+            _ => -1
+        };
+        return (corte < 0 ? linha : linha[..corte]).Trim();
     }
 
     private struct ParametrosTexto
@@ -635,16 +661,24 @@ public static class MeshHelper
 
     // ---- Peças do gráfico ----
 
-    private static LineSeries CriarLinha(OxyColor cor, double espessura, int capacidadePontos,
+    private static MalhaLineSeries CriarLinha(OxyColor cor, double espessura, int capacidadePontos,
         EdgeRenderingMode modoRenderizacao = EdgeRenderingMode.Automatic)
     {
-        return new LineSeries
+        return new MalhaLineSeries
         {
             Color = cor,
             StrokeThickness = espessura,
             EdgeRenderingMode = modoRenderizacao,
             Points = { Capacity = capacidadePontos }
         };
+    }
+
+    private sealed class MalhaLineSeries : LineSeries
+    {
+        public override TrackerHitResult? GetNearestPoint(ScreenPoint point, bool interpolate)
+        {
+            return null;
+        }
     }
 
     internal static LinearAxis CriarEixo(AxisPosition posicao, string titulo)
