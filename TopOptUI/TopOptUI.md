@@ -1,9 +1,4 @@
-# Manual Técnico Completo e Guia de Manutenção — `TopOptUI`
-
-> **Para quem é este documento?**
-> Este manual foi escrito para que **qualquer desenvolvedor** — inclusive um novo mantenedor sem experiência prévia com WPF, OxyPlot, arquivos `.msh` (Gmsh) ou interoperabilidade C++/CLI — consiga entender **100% do módulo `TopOptUI`** de forma independente: por que cada decisão existe, o que cada arquivo e método faz, como compilar, como depurar problemas e como adicionar novos recursos sem introduzir regressões.
->
-> **Escopo:** este documento substitui e incorpora integralmente o antigo `MshParser.md`, centralizando toda a documentação técnica do módulo `TopOptUI`.
+# Manual Técnico Completo e Guia de Manutenção
 
 ---
 
